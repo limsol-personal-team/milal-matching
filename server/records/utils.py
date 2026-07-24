@@ -40,33 +40,37 @@ def convert_datetime_to_month_year(start_date, end_date):
     return start_month, end_month
 
 
-def generate_docx_report(volunteer, start_date, end_date, total_hours, output_file, template_path=None):
+def generate_docx_report(volunteer, start_date, end_date, total_hours, output_file, template_path=None,
+                          period_override=None):
     """Generate a Word document report by filling in the template"""
     if not DOCX_SUPPORT:
         raise Exception('DOCX support is not available. Please install python-docx library.')
-    
+
     # Find the template docx path if not provided
     if template_path is None:
         # Look in the management/commands directory
         current_dir = Path(__file__).parent
         template_path = current_dir / 'templates' / 'volunteer_report_template.docx'
-    
+
     if not template_path.exists():
         raise Exception(f'Word template not found at {template_path}')
-    
+
     # Get the current date
     current_date = datetime.datetime.now().strftime('%Y-%m-%d')
-    
+
     # Prepare data for replacement
     volunteer_name = f"{volunteer.first_name} {volunteer.last_name}"
-    
-    # Format dates as YYYY-MM
-    start_month, end_month = convert_datetime_to_month_year(start_date, end_date)
-    volunteer_period = f"{start_month} to {end_month}"
-    
+
+    # Format dates as YYYY-MM, unless an explicit period string is provided (e.g. for a short camp)
+    if period_override:
+        volunteer_period = period_override
+    else:
+        start_month, end_month = convert_datetime_to_month_year(start_date, end_date)
+        volunteer_period = f"{start_month} to {end_month}"
+
     # Load the template
     doc = docx.Document(str(template_path))
-    
+
     # Replace placeholders in the document
     replacements = {
         'CURRENT_DATE': current_date,
@@ -74,7 +78,7 @@ def generate_docx_report(volunteer, start_date, end_date, total_hours, output_fi
         'PERIOD': volunteer_period,
         'TOTAL_HOURS': str(total_hours)
     }
-    
+
     # Replace in paragraphs
     for paragraph in doc.paragraphs:
         for key, value in replacements.items():
@@ -189,40 +193,41 @@ def generate_hours_logs_file(volunteer, hours_entries, start_date, end_date):
     return temp_file.name
 
 
-def generate_volunteer_pdf_report(volunteer, hours_entries):
+def generate_volunteer_pdf_report(volunteer, hours_entries, period_override=None):
     """Generate a PDF report for the volunteer's hours"""
     # Calculate total hours including bonus percentage
     total_hours, bonus_hours = calculate_volunteer_hours_with_bonus(volunteer, hours_entries)
-    
+
     # Get date range
     earliest_record = hours_entries.earliest('service_date')
     latest_record = hours_entries.latest('service_date')
     start_date = earliest_record.service_date.strftime('%Y-%m-%d')
     end_date = latest_record.service_date.strftime('%Y-%m-%d')
-    
+
     # Create temporary file for PDF
     temp_pdf = tempfile.NamedTemporaryFile(suffix='.pdf', delete=False)
     pdf_path = temp_pdf.name
     temp_pdf.close()
-    
+
     if DOCX_SUPPORT:
         # Generate DOCX first, then convert to PDF
         temp_docx = tempfile.NamedTemporaryFile(suffix='.docx', delete=False)
         docx_path = temp_docx.name
         temp_docx.close()
-        
+
         try:
-            generate_docx_report(volunteer, start_date, end_date, total_hours, docx_path)
+            generate_docx_report(volunteer, start_date, end_date, total_hours, docx_path,
+                                  period_override=period_override)
             convert_docx_to_pdf_libreoffice(docx_path, pdf_path)
-            
+
             # Clean up DOCX file
             if os.path.exists(docx_path):
                 os.remove(docx_path)
-                
+
         except Exception as e:
             # If PDF generation fails, create a simple text report
             raise Exception(f'Failed to generate PDF report: {e}')
     else:
         raise Exception('DOCX support is not available')
-    
+
     return pdf_path, start_date, end_date

@@ -271,13 +271,42 @@ class VolunteerHoursViewSet(viewsets.ModelViewSet):
         """
         volunteer_ids = request.data.get('volunteer_ids', [])
         attach_hours_logs = request.data.get('attach_hours_logs', False)
-        
+        start_date_str = request.data.get('start_date')
+        end_date_str = request.data.get('end_date')
+
         if not volunteer_ids:
             return Response(
-                {'error': 'volunteer_ids or volunteer_id is required'}, 
+                {'error': 'volunteer_ids or volunteer_id is required'},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        
+
+        start_date = None
+        end_date = None
+
+        if start_date_str:
+            try:
+                start_date = datetime.strptime(start_date_str, '%Y-%m-%d').date()
+            except ValueError:
+                return Response(
+                    {'error': 'Invalid start_date format. Please use YYYY-MM-DD'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+        if end_date_str:
+            try:
+                end_date = datetime.strptime(end_date_str, '%Y-%m-%d').date()
+            except ValueError:
+                return Response(
+                    {'error': 'Invalid end_date format. Please use YYYY-MM-DD'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+        if start_date and end_date and end_date < start_date:
+            return Response(
+                {'error': 'end_date cannot be before start_date'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         results = []
         errors = []
         
@@ -296,11 +325,17 @@ class VolunteerHoursViewSet(viewsets.ModelViewSet):
                 continue
             
             try:
-                # Get volunteer hours
-                hours_entries = VolunteerHours.objects.filter(volunteer=volunteer).order_by('service_date')
-                
+                # Get volunteer hours, optionally scoped to a date range
+                hours_entries = VolunteerHours.objects.filter(volunteer=volunteer)
+                if start_date:
+                    hours_entries = hours_entries.filter(service_date__date__gte=start_date)
+                if end_date:
+                    hours_entries = hours_entries.filter(service_date__date__lte=end_date)
+                hours_entries = hours_entries.order_by('service_date')
+
                 if not hours_entries.exists():
-                    raise Exception(f'No volunteer hours found')
+                    date_range_note = ' in the specified date range' if (start_date or end_date) else ''
+                    raise Exception(f'No volunteer hours found{date_range_note}')
                 
                 # Generate PDF report
                 pdf_path, start_date, end_date = generate_volunteer_pdf_report(volunteer, hours_entries)

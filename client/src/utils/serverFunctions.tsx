@@ -199,16 +199,24 @@ export const postClearSerializerCache = async ( authToken: any) => {
   return callExternalApi(config, authToken);
 }
 
-export const sendVolunteerReport = async (authToken: any, volunteerIds: string | string[], attachHoursLogs: boolean = false) => {
+export const sendVolunteerReport = async (
+  authToken: any,
+  volunteerIds: string | string[],
+  attachHoursLogs: boolean = false,
+  startDate?: string,
+  endDate?: string
+) => {
   // Convert single ID to array for consistency
   const ids = Array.isArray(volunteerIds) ? volunteerIds : [volunteerIds];
-  
+
   const config: AxiosRequestConfig = {
     url: "/api/volunteer_hours/send_volunteer_report",
     method: "POST",
-    data: { 
+    data: {
       volunteer_ids: ids,
-      attach_hours_logs: attachHoursLogs
+      attach_hours_logs: attachHoursLogs,
+      ...(startDate ? { start_date: startDate } : {}),
+      ...(endDate ? { end_date: endDate } : {})
     }
   }
   return callExternalApi(config, authToken);

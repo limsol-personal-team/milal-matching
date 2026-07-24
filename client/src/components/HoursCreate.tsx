@@ -192,8 +192,6 @@ export default function HoursCreate() {
         <br></br>
         <Button type="submit" variant="contained">Submit</Button>
       </form>
-      <br></br>
-      <br></br>
       {selectedUsersData.length > 0 && (
         <Box sx={{ mt: 3 }}>
           <Typography variant="h6" gutterBottom>

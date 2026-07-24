@@ -1,4 +1,4 @@
-import { Typography, Button, Box, Alert, FormControlLabel, Checkbox, Chip } from '@mui/material';
+import { Typography, Button, Box, Alert, FormControlLabel, Checkbox, Chip, TextField } from '@mui/material';
 import * as React from 'react';
 import { useState, useEffect } from 'react';
 import { v4 as uuid } from 'uuid';
@@ -23,7 +23,10 @@ export default function Report() {
   
   // Report options state
   const [attachHoursLogs, setAttachHoursLogs] = useState<boolean>(false);
-  
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
+  const dateRangeError = Boolean(startDate && endDate && endDate < startDate);
+
   // Alert state
   const [errorStatus, setErrorStatus] = useState(false);
   const [successStatus, setSuccessStatus] = useState(false);
@@ -76,7 +79,7 @@ export default function Report() {
   };
 
   const handleSendReport = async () => {
-    if (selectedUserIds.length === 0) {
+    if (selectedUserIds.length === 0 || dateRangeError) {
       return;
     }
 
@@ -84,9 +87,9 @@ export default function Report() {
     setErrorStatus(false);
     setSuccessStatus(false);
     setResult(null);
-    
+
     const authToken = await getAccessTokenSilently();
-    const res = await sendVolunteerReport(authToken, selectedUserIds, attachHoursLogs);
+    const res = await sendVolunteerReport(authToken, selectedUserIds, attachHoursLogs, startDate || undefined, endDate || undefined);
     
     if (!res.error) {
       setSuccessStatus(true);
@@ -143,9 +146,31 @@ export default function Report() {
         errorMessage="Failed to send volunteer reports. Please try again."
       />
 
-      <Typography variant="h5" gutterBottom>
+      <Typography variant="h5" sx={{ mb: 3 }}>
         Send Volunteer Reports
       </Typography>
+
+      <Box sx={{ display: 'flex', gap: 2, mb: 3, flexWrap: 'wrap' }}>
+        <TextField
+          InputLabelProps={{ shrink: true }}
+          label="Start Date (optional)"
+          type="date"
+          size="small"
+          value={startDate}
+          onChange={(e) => setStartDate(e.target.value)}
+          helperText=" "
+        />
+        <TextField
+          InputLabelProps={{ shrink: true }}
+          label="End Date (optional)"
+          type="date"
+          size="small"
+          value={endDate}
+          onChange={(e) => setEndDate(e.target.value)}
+          error={dateRangeError}
+          helperText={dateRangeError ? 'End date must be after start date' : ' '}
+        />
+      </Box>
 
       {/* Select All Toggle */}
       <Box sx={{ mb: 2, display: 'flex', gap: 1 }}>
@@ -193,8 +218,8 @@ export default function Report() {
           </Box>
           
           <Alert severity="info" sx={{ mb: 2 }}>
-            This will send PDF reports containing all volunteer hours to all email accounts linked to the selected volunteers.
-            {attachHoursLogs && " Detailed text logs of all hours entries will also be attached."}
+            This will send PDF reports containing {startDate || endDate ? 'volunteer hours within the selected date range' : 'all volunteer hours'} to all email accounts linked to the selected volunteers.
+            {attachHoursLogs && " Detailed text logs of the included hours entries will also be attached."}
           </Alert>
 
           <FormControlLabel
@@ -211,7 +236,7 @@ export default function Report() {
             variant="contained" 
             color="primary"
             onClick={handleSendReport}
-            disabled={isLoading || selectedUserIds.length === 0}
+            disabled={isLoading || selectedUserIds.length === 0 || dateRangeError}
             sx={{ mt: 2 }}
           >
             {isLoading ? 'Sending Reports...' : `Send Reports (${selectedUserIds.length})`}
