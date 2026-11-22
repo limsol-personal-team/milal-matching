@@ -296,7 +296,8 @@ docker build -t YOUR_ECR_TAG/milal-app .
 
 docker push YOUR_ECR_TAG/milal-app:latest
 
-aws ecs update-service --cluster MilalAppCluster --service MilalAppService --force-new-deployment
+# Server runs on App Runner (MilalAppServer) with auto-deploy from ECR :latest — pushing the image deploys it.
+# Easiest: cd server && node deploy_scripts/deploy-to-ecr.js
 
 ```
 
@@ -304,7 +305,7 @@ Client Environment Vars:
 - Create `client/.env.production` to use prod env values when running `npm run build`. See Client section above for variables to set.
 
 Server Environment Vars:
-- Update environment vars in task definitions in ECS
+- Update environment vars in the App Runner service (MilalAppServer) configuration
 
 
 ## Tips

@@ -32,7 +32,8 @@ The venv lives at the **repo root** (`venv/`), not `server/venv`. The React dev 
 - Management commands like `send_milal_camp_report` and the `send_volunteer_report` endpoint **send real email**.
   Use `--dry-run` where available and confirm recipients first.
 - Never commit `.env*`, `.envShell`, `utils/credentials.json`, or `*.sqlite3`.
-- Deploys (`deploy_scripts/*.js`, `aws ecs update-service`) are outward-facing — only on explicit request.
+- Deploys (`deploy_scripts/*.js`; server → App Runner auto-deploys from ECR, client → S3 + CloudFront) are
+  outward-facing — only on explicit request. Deploy the server before the client.
 
 ## Conventions
 
@@ -60,4 +61,4 @@ Keep entries terse — describe *what exists and why it's surprising*, not code 
 Then bump the `Last synced` line at the bottom of each file you touched. To catch drift in bulk, run
 `/sync-agent-docs`.
 
-_Last synced: 6ea6916 (2026-11-21)_
+_Last synced: eaeed1a (2026-11-21)_

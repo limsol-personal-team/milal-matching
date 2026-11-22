@@ -5,15 +5,16 @@
 ```
 Browser ──► CloudFront (E3N5MYFVJ0YF81) ──► S3 bucket `milal-react-app`   (static React build)
    │
-   └─ /api/* ──► ECS service MilalAppService (cluster MilalAppCluster, us-east-1)
+   └─ /api/* ──► App Runner service MilalAppServer (us-east-1, 2yypjvydpv.us-east-1.awsapprunner.com)
+                  image ECR milal-app:latest, port 8000, health check GET /ping
                   container: gunicorn + in-container redis-server
                   ──► RDS Postgres (DB_* env vars)
                   ──► Gmail SMTP (EMAIL_* env vars)
 Auth0 (tenant = AUTH0_DOMAIN, audience https://milal-app.com) issues RS256 JWTs to the SPA.
 ```
 
-How `/api/*` on the public domain reaches ECS (CloudFront behavior vs. separate ALB host) is not captured in
-the repo — confirm with the user before changing anything there.
+CloudFront distribution `E3N5MYFVJ0YF81` (milal-app.com) has two origins: the S3 bucket and the App Runner URL
+(`/api/*`). `/ping` on milal-app.com returns the SPA; hit the App Runner URL directly for health checks.
 
 ## Auth flow (admin pages)
 
@@ -66,17 +67,19 @@ to each linked email; bonus-aware templates in `server/records/templates/`. Batc
 | Where | Config |
 |---|---|
 | Local server | `server/.env` (used by `start_*.sh` and Docker `--env-file`), `server/.envShell` (exports for shell use). `PROD_ENV=false` → SQLite `server/db.sqlite3`. |
-| Prod server | ECS task definition env vars: `DJANGO_SECRET_KEY`, `PORT`, `PROD_ENV=true`, `DB_*`, `AUTH0_DOMAIN`, `AUTH0_AUDIENCE`, `EMAIL_*`, `DEFAULT_FROM_EMAIL`. |
+| Prod server | App Runner service env vars: `DJANGO_SECRET_KEY`, `PORT`, `PROD_ENV=true`, `DB_*`, `AUTH0_DOMAIN`, `AUTH0_AUDIENCE`, `EMAIL_*`, `DEFAULT_FROM_EMAIL`. |
 | Client | `client/src/.env.development.local`, `.env.production.local` (`REACT_APP_AUTH0_DOMAIN/CLIENT_ID/AUDIENCE/CALLBACK_URL`). |
 | Redis | Hard-coded `localhost:6379` (cache db 1, celery db 0). |
 
 ## Deploy (only on explicit request)
 
-- **Client**: `cd client && node deploy_scripts/deploy-to-s3.js` → `npm install && npm run build`, `aws s3 sync`
+- **Client second**: `cd client && node deploy_scripts/deploy-to-s3.js` → `npm install && npm run build`, `aws s3 sync`
   (immutable cache for assets, no-cache for `index.html`/manifests), CloudFront invalidation.
-- **Server**: `cd server && node deploy_scripts/deploy-to-ecr.js` (buildx linux/amd64 push to ECR
-  `491362634851.dkr.ecr.us-east-1.amazonaws.com/milal-app`), then
-  `aws ecs update-service --cluster MilalAppCluster --service MilalAppService --force-new-deployment`.
-  Container start runs `migrate` automatically.
+- **Server first** (new client code may call new endpoints): Docker Desktop must be running, then
+  `cd server && node deploy_scripts/deploy-to-ecr.js` (buildx linux/amd64 push to ECR
+  `491362634851.dkr.ecr.us-east-1.amazonaws.com/milal-app:latest`). App Runner has auto-deploy on, so the push
+  starts the rollout; watch with `aws apprunner list-operations --service-arn <MilalAppServer arn>`.
+  Container start runs `migrate` automatically. (ECS / `MilalAppCluster` in old notes no longer exists.)
+- No `server/.dockerignore`: the build context copies local `.env`, `.envShell`, and `db.sqlite3` into the image.
 
-_Last synced: 6ea6916 (2026-11-21)_
+_Last synced: eaeed1a (2026-11-21)_
