@@ -1,0 +1,83 @@
+# Server — Django/DRF API
+
+Run commands from `server/` with the root venv active (`source ../venv/bin/activate`) and env loaded
+(`source .envShell`, or `./start_server.sh` from the repo root). Python 3.10, Django 3.2, DRF 3.12.
+
+## Layout
+
+| Path | What |
+|------|------|
+| `server/settings.py` | Base settings. Imports `config/prod_settings.py` if `PROD_ENV=true`, else `config/dev_settings.py` (DB, email, GSheet IDs). |
+| `server/urls.py` | Single DRF `DefaultRouter(trailing_slash=False)` mounted at `/api/`; plus `/admin/`, `/ping`. |
+| `common/models.py` | `BaseModel` (abstract): UUID `id`, `created_at`, `last_updated`. All models inherit it. |
+| `users/` | `Volunteer`, `MilalFriend`, `EmailAccount` models, viewsets, serializers; `utils.py` = bonus-hours math. |
+| `records/` | `MilalMatching`, `VolunteerHours` models/viewsets; `utils.py` = DOCX/PDF report generation; `templates/` = email bodies + `volunteer_report_template.docx`. |
+| `milalauth/` | No models. `AuthViewSet` (QR check-in token + public sign-in), `CacheViewSet`, `PingView`. |
+| `authz/` | `HasAdminPermission` (Auth0 `admin` permission claim), `Auth0Token`. |
+| `utils/` | `cache_serializer_field` decorator, `NoThrottle`, Google Sheets client (legacy, unused by views). |
+| `server/celery.py`, `records/tasks.py` | Celery is configured but **no tasks exist and no worker runs in prod**. Work is synchronous. |
+
+## Data model
+
+```
+Volunteer (first_name, last_name, dob, description, active, graduation_year, bonus_percentage)
+  ↑ user (FK, SET_NULL, nullable)
+EmailAccount (email, display_name)          ← created automatically at QR check-in
+  ↑ email (FK)              ↑ volunteer (FK)
+VolunteerHours (service_type, service_date [datetime], hours [float], description)
+MilalMatching (match_date [date, auto_now_add], volunteer FK nullable, milal_friend FK)
+MilalFriend (first_name, last_name, dob, description, active)
+```
+
+- `VolunteerHours.SERVICE_TYPES`: `saturday_agape` (4.5 hrs default), `orientation`, `backfill`, `other`.
+  Constants are tuples `(key, default_hours)` — use `VolunteerHours.SATURDAY_AGAPE[0]` for the key.
+- `MilalMatching` with `volunteer=None` = friend is "self" (unpaired) for the day.
+- `Volunteer.active` is a soft-delete/activity flag, recomputed in bulk by `POST /api/volunteers/update_active_state`.
+- `bonus_percentage` adds `ceil-to-0.5(total * pct/100)` hours — always go through
+  `users.utils.calculate_volunteer_hours_with_bonus`, never sum hours manually for anything user-facing.
+
+## Auth & permissions
+
+- JWTs from Auth0 (RS256, JWKS) via `rest_framework_simplejwt` `JWTTokenUserAuthentication`. No Django users.
+- `Volunteer`, `MilalFriend`, `EmailAccount` viewsets → `HasAdminPermission`.
+- `MilalMatching`, `VolunteerHours`, `auth/sign_in_token`, `cache/*` → `IsAuthenticated` only.
+- Public (no auth): `auth/sign_in_check`, `auth/sign_in_record`, `/ping`. Anon throttle = **10/min per IP**.
+
+## Key behaviors
+
+- **"Today"** is always `timezone.localtime(timezone.now()).date()` (TZ = America/New_York). Match/unmatch only
+  act on today's date; `match_date` cannot be backdated through the API.
+- **Match** (`records/match`): idempotent (202 if exists). Pairing a real volunteer deletes the friend's
+  self-match for today; a self-match is ignored if the friend is already paired.
+- **QR check-in** (`auth/sign_in_record`): get-or-create `EmailAccount` by email, dedupe per email per day,
+  creates `saturday_agape` hours with `volunteer=account.user` (may be null until linked).
+- **Linking emails**: PATCHing `EmailAccount.user` back-fills `volunteer` on all that email's `VolunteerHours`
+  (`EmailAccountSerializer.update`).
+- **Reports** (`volunteer_hours/send_volunteer_report`): per volunteer → DOCX from template → PDF via LibreOffice
+  (`soffice`) → email to all linked addresses; runs synchronously in the request; temp files removed after.
+- **Caching**: `recommended_match` on full Volunteer/MilalFriend serializers is cached in Redis for 1h
+  (`@cache_serializer_field`). Clear with `POST /api/cache/clear_serializer` (Developer page button).
+
+## Management commands
+
+| Command | Purpose |
+|---------|---------|
+| `filter_recent_users [--month --year]` | Volunteers with hours since a month. |
+| `get_users_by_emails <file>` | Names for a list of emails. |
+| `export_volunteer_hours <uuid> [--start_date --end_date --docx --pdf --logs ...]` | Local report files. |
+| `send_milal_camp_report --emails ... --start_date --end_date --hours [--attach_hours_logs] [--dry-run]` | Ensures an `other` hours record described `Milal Camp <year>` exists per email (creates if missing), then **emails** a camp-scoped PDF. Not yet in README. |
+
+## Gotchas
+
+- `VolunteerHours` has both `volunteer` and `email` FKs and either may be null. Query by `volunteer` and reach
+  emails via `volunteer.emailaccount_set` (see `/prod-shell-setup`).
+- `records/templates/volunteer_report_template.docx` is **untracked** (root `.gitignore` has `*.docx`). It exists
+  only locally and gets into the Docker image via `COPY .`; a fresh clone can't generate reports.
+- Shared Wi-Fi at Saturday check-in means many volunteers share one IP → anon throttle (10/min) can 429 sign-ins.
+- `VolunteerSerializer` (full) is expensive: per-object hours aggregates + recommendations. Use the
+  `list_lightweight` actions for dropdowns/lists.
+- Several views import inside functions to avoid circular imports (`users` ↔ `records` serializers).
+- `DEBUG` off ⇒ browsable API disabled (JSON renderer only).
+- Prod container runs `migrate` then `redis-server` then `gunicorn` (see `Dockerfile`) — migrations auto-apply on deploy.
+
+_Last synced: 2181ce1 (2026-11-21)_
