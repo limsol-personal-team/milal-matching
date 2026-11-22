@@ -188,6 +188,28 @@ python manage.py export_volunteer_hours <uuid> --pdf --start_date 2024-01-01 --e
 python manage.py export_volunteer_hours <uuid> --logs --logs_output my_report.txt
 ```
 
+### `seed_dev_data`
+
+Fill the **local** SQLite DB with sample data for testing (volunteers, Milal friends, linked/unlinked email
+accounts, volunteer hours, and ~12 Saturdays of match history). Safe to re-run; refuses to run against prod.
+
+```bash
+python manage.py migrate
+python manage.py seed_dev_data            # add/refresh sample data
+python manage.py seed_dev_data --today    # also add check-ins for today (Matching page "checked in today")
+python manage.py seed_dev_data --flush    # wipe ALL local users/hours/matches first
+```
+
+### `send_milal_camp_report`
+
+Ensure each volunteer has a `Milal Camp <year>` hours record (creates it if missing) and email a camp-scoped PDF
+report. **Sends real email** — use `--dry-run` first.
+
+```bash
+python manage.py send_milal_camp_report --emails a@example.com b@example.com \
+  --start_date 2025-07-01 --end_date 2025-07-04 --hours 30 [--attach_hours_logs] [--dry-run]
+```
+
 ## GIT Tips
 
 If you are in `main`, create and checkout into your own branch. If you already have your own branch, remove `-b` flag :
