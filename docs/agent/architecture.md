@@ -28,9 +28,28 @@ the repo — confirm with the user before changing anything there.
 2. QR encodes `/checkin-auth/<token>`. Volunteer scans → `GET /api/auth/sign_in_check` → redirect to `/checkin`.
 3. `SigninForm` posts `{name, email}` to `/api/auth/sign_in_record` → `EmailAccount` get-or-create +
    `saturday_agape` 4.5h record (deduped per day).
-4. Admin later links unmatched emails to volunteers on `/ops/volunteers` (`UserLink`), which back-fills hours.
+4. Staff link unlinked emails to volunteers (or create one) on `/ops/volunteers` → Unlinked emails, or from the
+   Matching Today board's "New, set up to match"; linking back-fills hours. Junk emails can be deleted there.
 
 ## Matching flow
+
+**Today (default tab, `MatchBoard`)**: one `GET /records/today_board` (polled every 20s) drives the board, split into two
+explicitly labeled groups so the perspective never silently flips:
+- **Volunteers** (checked in today): "Needs a Milal friend" → tap → bottom-sheet friend picker (suggested chips,
+  most times together first, then "Not matched yet", then "Already matched" — no cap on volunteers per friend);
+  "New, set up to match" creates a Volunteer and PATCHes the email link; "Paired" shows VOLUNTEER | MILAL FRIEND
+  columns, each pair removable with Undo.
+- **Milal friends** (here without a volunteer): self matches, "+ Add friend"; tapping a friend opens a reverse
+  picker (volunteers, with that friend's past volunteers as suggestions).
+- Picker lists "Expected today" (friends seen in the last 4 weeks) first; others are collapsed unless searching.
+- Taps are optimistic (`utils/boardMatches.tsx` mirrors the server's match/unmatch rules; polling results are
+  ignored while requests are in flight). New arrivals get a "New" badge for 60s. Paired is newest-first,
+  collapsed after 5; tapping a row (not its chips) adds another friend.
+- "Set up" first offers to link the check-in to an existing volunteer (search only, no automatic name
+  suggestions since sign-in names are often arbitrary; searches all
+  volunteers incl. inactive) before creating one (first, last, optional graduation year).
+
+**Classic (second tab, `UserMatch`, fallback)**:
 
 `/ops/matching` (`UserMatch`) loads lightweight lists with `include_day_matched=true` (optionally
 `checked_in_today=true`), posts `records/match` / `records/unmatch` for today, and shows `recommended_match`
@@ -60,4 +79,4 @@ to each linked email; bonus-aware templates in `server/records/templates/`. Batc
   `aws ecs update-service --cluster MilalAppCluster --service MilalAppService --force-new-deployment`.
   Container start runs `migrate` automatically.
 
-_Last synced: 2181ce1 (2026-11-21)_
+_Last synced: 6ea6916 (2026-11-21)_

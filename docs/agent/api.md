@@ -12,9 +12,10 @@ Auth0 JWT, **Public** = none (anon throttled 10/min/IP). Client helpers live in
 | `GET/PUT/DELETE /volunteers/{id}` | Admin | `putUserData` / `deleteUserData` | |
 | `GET /volunteers/list_lightweight` | Admin | `getVolunteerListLightweight` | `id, first_name, last_name`; `?include_day_matched=true`, `?checked_in_today=true` (has `saturday_agape` hours today). |
 | `POST /volunteers/update_active_state` | Admin | `updateVolunteerActiveState` | Body `{cutoff_date?: "YYYY-MM-DD"}` (default 1 yr ago). Active = created after cutoff OR has hours after cutoff. |
-| `GET/POST /milal_friends`, `/milal_friends/{id}` | Admin | same helpers with `UserTypes.MilalFriends` | `recommended_match` uses 60-day window. Filters: `first_name`, `last_name` (icontains), `active`. |
+| `GET/POST /milal_friends`, `/milal_friends/{id}` | Admin | same helpers with `UserTypes.MilalFriends` | `recommended_match` uses 60-day window. Filters: `id`, `first_name`, `last_name` (icontains), `active`. |
 | `GET /milal_friends/list_lightweight` | Admin | `getMilalFriendListLightweight` | `?include_day_matched=true` |
-| `GET/POST /email_accounts`, `PATCH /email_accounts/{id}` | Admin | `getEmailAccounts` / `postEmailAccount` / `patchEmailAccounts` | Filters: `user`, `user__isnull`, `email`, `display_name__icontains`. PATCH `user` back-fills hours. |
+| `GET/POST /email_accounts`, `PATCH /email_accounts/{id}` | Admin | `getEmailAccounts` / `postEmailAccount` / `patchEmailAccounts` | Filters: `user`, `user__isnull`, `email`, `display_name__icontains`. List/retrieve include annotated `checkin_count`, `total_hours`, `last_checkin`. PATCH `user` back-fills hours — including `user: null` (delink), which strips that email's hours from the volunteer. |
+| `DELETE /email_accounts/{id}` | Admin | `deleteEmailAccount` | Unlinked only (400 if linked). Atomically deletes the email's hours with no volunteer; hours credited to a volunteer are kept (email set null). Returns `{deleted_hours}`. |
 
 ## Matching & hours — `records/views.py`
 
@@ -22,7 +23,8 @@ Auth0 JWT, **Public** = none (anon throttled 10/min/IP). Client helpers live in
 |---|---|---|---|
 | `GET /records` | Auth | `getMatchData` | Nested full volunteer + friend in response. Filters: `volunteer`, `milal_friend`, `created_at__*`, `match_date__*` (gte/lte/gt/lt/exact). |
 | `POST /records/match` | Auth | `postMatchData` | `{milal_friend, volunteer\|null}`. 201 created / 202 already exists. Today only. |
-| `POST /records/unmatch` | Auth | `postUnmatchData` | Deletes today's matches matching given ids. |
+| `POST /records/unmatch` | Auth | `postUnmatchData` | Deletes today's matches matching given ids. Send both ids to remove one pair; friend only = all of that friend's matches today. |
+| `GET /records/today_board?active_only=true` | Auth | `getTodayBoard` | One-shot payload for Matching Today board: `{date, volunteers (checked in today + linked), unlinked_checkins [{email_id, email, display_name}], friends, matches [{id, volunteer, milal_friend, created_at}], recent_friend_ids (attended in last 28 days), suggestions {volunteer_id: [{milal_friend, count}]}}` (180-day history, excludes today, most times first, ties by name). 5 queries. |
 | `GET /records/with_recommendations` | Auth | `getMatchDataWithRecommendations` | Exactly one of `?volunteer=` / `?milal_friend=`. Returns `{matches, recommended_match}`. |
 | `GET/POST /volunteer_hours`, `PUT/DELETE /volunteer_hours/{id}` | Auth | `getVolunteerHours`, `putVolunteerHours`, `deleteVolunteerHours` | Filters: `volunteer` (+`isnull`), `email`, `service_type`, `service_date` (exact/gte/lte). |
 | `POST /volunteer_hours/bulk_create` | Auth | `postVolunteerHoursBulkCreate` | `{volunteer_ids: [...], service_type, service_date, hours, description}` → one row per id. |
@@ -50,4 +52,4 @@ Change these together or things silently break:
 | Model fields | `users/models.py`, `records/models.py`, serializers | `types/modelSchema.tsx`, local interfaces in components, `utils/formSchemas.tsx` |
 | Resource paths | router in `server/urls.py` | `UserTypes` enum + URLs in `serverFunctions.tsx` |
 
-_Last synced: 2181ce1 (2026-11-21)_
+_Last synced: 6ea6916 (2026-11-21)_

@@ -47,3 +47,27 @@ export interface VolunteerHoursData {
   volunteer: string;
   email: string;
 }
+
+// GET /api/records/today_board
+export interface BoardPerson {
+  id: string;
+  first_name: string;
+  last_name: string;
+}
+
+export interface BoardMatch {
+  id: string;
+  volunteer: string | null;
+  milal_friend: string | null;
+  created_at: string;
+}
+
+export interface TodayBoardData {
+  date: string;
+  volunteers: BoardPerson[];
+  unlinked_checkins: { email_id: string; email: string; display_name: string }[];
+  friends: BoardPerson[];
+  matches: BoardMatch[];
+  recent_friend_ids: string[];
+  suggestions: Record<string, { milal_friend: string; count: number }[]>;
+}

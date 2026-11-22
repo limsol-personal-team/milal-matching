@@ -1,6 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { TextField, Table, TableBody, TableRow, TableCell, TableContainer, Paper } from '@mui/material';
 
+// Stop mobile keyboards/browsers from autocorrecting or capitalizing name searches (e.g. "Ahn" -> "Ann")
+export const NO_AUTOCORRECT_INPUT_PROPS = {
+  autoCorrect: 'off',
+  autoCapitalize: 'none',
+  autoComplete: 'off',
+  spellCheck: false,
+};
+
 export interface ScrollListItem {
   id: string;
   display: string;
@@ -74,6 +82,7 @@ export function SearchScrollList({ initialItemList, handleOptionClick, isMultiSe
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
         style={{ marginBottom: '8px' }}
+        inputProps={NO_AUTOCORRECT_INPUT_PROPS}
       />
       <TableContainer component={Paper} sx={{ maxHeight: 200, minHeight: 200 }}>
         <Table size="small">

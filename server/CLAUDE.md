@@ -52,9 +52,13 @@ MilalFriend (first_name, last_name, dob, description, active)
 - **QR check-in** (`auth/sign_in_record`): get-or-create `EmailAccount` by email, dedupe per email per day,
   creates `saturday_agape` hours with `volunteer=account.user` (may be null until linked).
 - **Linking emails**: PATCHing `EmailAccount.user` back-fills `volunteer` on all that email's `VolunteerHours`
-  (`EmailAccountSerializer.update`).
+  (`EmailAccountSerializer.update`). Delinking (`user: null`) therefore removes those hours from the volunteer.
+- **Deleting emails**: `EmailAccountViewSet.destroy` refuses linked emails and deletes an unlinked email's
+  volunteer-less hours with it — otherwise they'd be orphaned (no volunteer, no email) since the FK is SET_NULL.
 - **Reports** (`volunteer_hours/send_volunteer_report`): per volunteer → DOCX from template → PDF via LibreOffice
   (`soffice`) → email to all linked addresses; runs synchronously in the request; temp files removed after.
+- **Matching board** (`records/today_board`): volunteers are the limiting resource — only today's `saturday_agape`
+  check-ins appear; unlinked-email check-ins are returned separately so staff can create + link a volunteer on the spot.
 - **Caching**: `recommended_match` on full Volunteer/MilalFriend serializers is cached in Redis for 1h
   (`@cache_serializer_field`). Clear with `POST /api/cache/clear_serializer` (Developer page button).
 
@@ -65,7 +69,8 @@ MilalFriend (first_name, last_name, dob, description, active)
 | `filter_recent_users [--month --year]` | Volunteers with hours since a month. |
 | `get_users_by_emails <file>` | Names for a list of emails. |
 | `export_volunteer_hours <uuid> [--start_date --end_date --docx --pdf --logs ...]` | Local report files. |
-| `send_milal_camp_report --emails ... --start_date --end_date --hours [--attach_hours_logs] [--dry-run]` | Ensures an `other` hours record described `Milal Camp <year>` exists per email (creates if missing), then **emails** a camp-scoped PDF. Not yet in README. |
+| `seed_dev_data [--flush] [--today]` | Local-only sample data (12 volunteers, 8 friends, linked + unlinked emails, ~12 Saturdays of hours/matches; friends attend ~80% of weeks). Idempotent via uuid5 IDs; refuses unless SQLite + `PROD_ENV` false. `--today` adds today's check-ins (6 linked + 2 unlinked emails); history never includes today. |
+| `send_milal_camp_report --emails ... --start_date --end_date --hours [--attach_hours_logs] [--dry-run]` | Ensures an `other` hours record described `Milal Camp <year>` exists per email (creates if missing), then **emails** a camp-scoped PDF. |
 
 ## Gotchas
 
@@ -80,4 +85,4 @@ MilalFriend (first_name, last_name, dob, description, active)
 - `DEBUG` off ⇒ browsable API disabled (JSON renderer only).
 - Prod container runs `migrate` then `redis-server` then `gunicorn` (see `Dockerfile`) — migrations auto-apply on deploy.
 
-_Last synced: 2181ce1 (2026-11-21)_
+_Last synced: 6ea6916 (2026-11-21)_

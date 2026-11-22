@@ -1,4 +1,4 @@
-import { Box, TextField, Typography, List, ListItem, ListItemText, Paper, ToggleButton, ToggleButtonGroup, Divider } from '@mui/material';
+import { Box, Button, TextField, Typography, List, ListItem, ListItemText, Paper, ToggleButton, ToggleButtonGroup, Divider } from '@mui/material';
 import React, { useState, useEffect } from 'react';
 import { useAuth0 } from '@auth0/auth0-react';
 import { getMatchData } from '../utils/serverFunctions';
@@ -7,6 +7,8 @@ import AlertToaster from './AlertToaster';
 import { getCurrentDateTimeISO } from '../utils/dateTime';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import DateRangeIcon from '@mui/icons-material/DateRange';
+import FileDownloadIcon from '@mui/icons-material/FileDownload';
+import { exportAttendanceXlsx } from '../utils/attendanceExport';
 
 // View mode types
 type ViewMode = 'daily' | 'range';
@@ -206,6 +208,27 @@ export default function AttendanceCalendar() {
     return [...dates].sort((a, b) => new Date(a).getTime() - new Date(b).getTime());
   };
 
+  const handleExport = async (matches: MatchData[], fileName: string) => {
+    try {
+      await exportAttendanceXlsx(matches, fileName);
+    } catch (error) {
+      setErrorStatus(true);
+      console.error('Error exporting attendance:', error);
+    }
+  };
+
+  const ExportButton = ({ matches, fileName }: { matches: MatchData[], fileName: string }) => (
+    <Button
+      variant="outlined"
+      startIcon={<FileDownloadIcon />}
+      disabled={matches.length === 0}
+      onClick={() => handleExport(matches, fileName)}
+      sx={{ mt: 1, alignSelf: 'flex-start' }}
+    >
+      Export to Excel
+    </Button>
+  );
+
   const uniqueFriends = getUniqueMilalFriends();
   const friendsWithDates = getUniqueMilalFriendsWithDates();
 
@@ -266,6 +289,11 @@ export default function AttendanceCalendar() {
               }}
             />
 
+            <ExportButton
+              matches={attendanceData}
+              fileName={`milal_friend_attendance_${selectedDate}.xlsx`}
+            />
+
             <Paper elevation={2} sx={commonPaperStyles}>
               {uniqueFriends.length > 0 ? (
                 <List sx={commonListStyles}>
@@ -314,6 +342,10 @@ export default function AttendanceCalendar() {
                 InputLabelProps={{
                   shrink: true,
                 }}
+              />
+              <ExportButton
+                matches={rangeAttendanceData}
+                fileName={`milal_friend_attendance_${startDate}_to_${endDate}.xlsx`}
               />
             </Box>
 

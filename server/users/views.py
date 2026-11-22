@@ -10,7 +10,8 @@ from records.models import VolunteerHours, MilalMatching
 from django.utils import timezone
 from datetime import timedelta
 from datetime import datetime
-from django.db.models import Prefetch
+from django.db import transaction
+from django.db.models import Count, Max, Prefetch, Sum
 
 
 class VolunteerViewSet(viewsets.ModelViewSet):
@@ -138,6 +139,7 @@ class MilalFriendViewSet(viewsets.ModelViewSet):
     queryset = MilalFriend.objects.all().order_by("first_name")
     serializer_class = MilalFriendSerializer
     filterset_fields = {
+        "id": ["exact"],
         "first_name": ["icontains"],
         "last_name": ["icontains"],
         "active": ["exact"],
@@ -180,13 +182,41 @@ class EmailAccountViewSet(viewsets.ModelViewSet):
 
     permission_classes = [HasAdminPermission]
 
-    queryset = EmailAccount.objects.all().order_by("-created_at")
+    # Check-in stats let staff see what linking, delinking, or deleting an email will affect
+    queryset = (
+        EmailAccount.objects.annotate(
+            checkin_count=Count("volunteerhours"),
+            total_hours=Sum("volunteerhours__hours"),
+            last_checkin=Max("volunteerhours__service_date"),
+        )
+        .order_by("-created_at")
+    )
     serializer_class = EmailAccountSerializer
     filterset_fields = {
         "user": ["exact", "isnull"],
         "email": ["exact"],
         "display_name": ["icontains"],
     }
+
+    def destroy(self, request, *args, **kwargs):
+        """
+        Only unlinked emails can be deleted. Their hours have no volunteer, so they are deleted too
+        rather than left with neither a volunteer nor an email. Hours credited to a volunteer are kept.
+        """
+        email_account = self.get_object()
+        if email_account.user_id:
+            return Response(
+                {"error": "Delink this email from its volunteer before deleting it"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        with transaction.atomic():
+            deleted_hours, _ = VolunteerHours.objects.filter(
+                email=email_account, volunteer__isnull=True
+            ).delete()
+            email_account.delete()
+
+        return Response({"deleted_hours": deleted_hours}, status=status.HTTP_200_OK)
 
 
 # from rest_framework.views import APIView

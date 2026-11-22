@@ -18,6 +18,9 @@ manual entry, emailed PDF hour reports).
 ./start_client.sh    # React only
 ```
 
+Fresh machine / empty DB: from `server/`, `python manage.py migrate && python manage.py seed_dev_data --today`
+(sample volunteers, friends, emails, hours, match history; refuses to run against prod).
+
 The venv lives at the **repo root** (`venv/`), not `server/venv`. The React dev server proxies `/api/*` to
 `127.0.0.1:8000` (`client/package.json` → `proxy`).
 
@@ -57,4 +60,4 @@ Keep entries terse — describe *what exists and why it's surprising*, not code 
 Then bump the `Last synced` line at the bottom of each file you touched. To catch drift in bulk, run
 `/sync-agent-docs`.
 
-_Last synced: 2181ce1 (2026-11-21)_
+_Last synced: 6ea6916 (2026-11-21)_

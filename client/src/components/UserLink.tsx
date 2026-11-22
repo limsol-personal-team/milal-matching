@@ -1,394 +1,216 @@
-import { Typography, Button, Box, Accordion, AccordionSummary, AccordionDetails, ToggleButton, ToggleButtonGroup } from '@mui/material';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import * as React from 'react';
-import { useEffect, useState } from 'react';
-import { v4 as uuid } from 'uuid';
-import { getEmailAccounts, getUserData, patchEmailAccounts, getVolunteerListLightweight } from '../utils/serverFunctions';
+import {
+  Alert, Box, Button, IconButton, InputAdornment, List, ListItemButton, ListItemIcon, ListItemText, Menu, MenuItem, Paper,
+  Snackbar, Stack, TextField, Typography,
+} from '@mui/material';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import LinkIcon from '@mui/icons-material/Link';
+import PersonAddAltIcon from '@mui/icons-material/PersonAddAlt';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import SearchIcon from '@mui/icons-material/Search';
 import { useAuth0 } from '@auth0/auth0-react';
-import { UserTypes, ACTIVE_FILTER_QUERY } from '../utils/constants';
-import { SearchScrollList } from './SearchScrollList';
-import { useActiveFilter } from '../providers/activeFilterProvider';
-import AlertToaster from './AlertToaster';
-import { renderField } from '../utils/fieldRenderer';
+import * as React from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { BoardPerson } from '../types/modelSchema';
+import { deleteEmailAccount, getEmailAccounts } from '../utils/serverFunctions';
+import EmailVolunteerDialog, { describeCheckins, EmailVolunteerMode, UnlinkedEmail } from './EmailVolunteerDialog';
+import { NO_AUTOCORRECT_INPUT_PROPS } from './SearchScrollList';
 
-interface EmailAccountData {
-  id: string;
+interface UnlinkedEmailData extends UnlinkedEmail {
   created_at: string;
-  last_updated: string;
-  email: string;
-  display_name: string;
-  user: string;
+  last_checkin: string | null;
 }
 
-interface VolunteerData {
-  id: string;
-  created_at: string;
-  last_updated: string;
-  description: string;
-  dob: string;
-  first_name: string;
-  last_name: string;
-  active: boolean;
-  graduation_year: number;
-}
+type Toast = { message: string; severity: 'success' | 'error' };
 
-export interface UserLinkProps {
-  userType: UserTypes
-}
+const formatDate = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric', year: '2-digit' }) : '—';
 
-export default function UserLink({ userType } : UserLinkProps) {
+const formatStats = (email: UnlinkedEmail) => `${email.checkin_count || 0}× · ${email.total_hours || 0} hrs`;
+
+// Most recent check-in first; emails that never checked in go last, newest first
+const byRecentCheckin = (a: UnlinkedEmailData, b: UnlinkedEmailData) =>
+  (b.last_checkin || '').localeCompare(a.last_checkin || '') || b.created_at.localeCompare(a.created_at);
+
+export default function UserLink() {
   const { getAccessTokenSilently } = useAuth0();
-  const { showActiveOnly } = useActiveFilter();
-  
-  // Pull initial data into structs
-  const [unlinkedEmailList, setUnlinkedEmailList] = useState<Object[]>([]);
-  const [unlinkedEmailsDataMap, setUnlinkedEmailsDataMap] = useState<any>({});
 
-  // Update selected entity displayed
-  const [selectedUnlinkedEmailId, setSelectedUnlinkedEmailId] = useState<string>("");
-  const [selectedUnlinkedEmailData, setSelectedUnlinkedEmailData] = useState<any>({});
+  const [emails, setEmails] = useState<UnlinkedEmailData[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [search, setSearch] = useState('');
+  const [dialog, setDialog] = useState<{ email: UnlinkedEmailData; mode: EmailVolunteerMode } | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  // Row tapped to open its actions menu
+  const [menu, setMenu] = useState<{ anchor: HTMLElement; email: UnlinkedEmailData } | null>(null);
 
-  // User selection state
-  const [nameList, setNameList] = useState<Object[]>([]);
-  const [usersDataMap, setData] = useState<any>({});
-  const [selectedUserId, setSelectedUserId] = useState<string>("");
-  const [selectedUserData, setSelectedUserData] = useState<any>({});
-
-  // User's linked email accounts (for delink mode)
-  const [userLinkedEmails, setUserLinkedEmails] = useState<Object[]>([]);
-  const [userLinkedEmailsDataMap, setUserLinkedEmailsDataMap] = useState<any>({});
-  const [selectedLinkedEmailId, setSelectedLinkedEmailId] = useState<string>("");
-  const [selectedLinkedEmailData, setSelectedLinkedEmailData] = useState<any>({});
-
-  // Mode state
-  const [mode, setMode] = useState<'link' | 'delink'>('link');
-  
-  // Alert state
-  const [errorStatus, setErrorStatus] = useState(false);
-  const [successStatus, setSuccessStatus] = useState(false);
-
-  const pullUnlinkedEmailAccounts = async () => {
-    const authToken = await getAccessTokenSilently();
-    const queryString = "user__isnull=true";
-    const res = await getEmailAccounts(authToken, queryString)
-    if (!res.error) {
-      let emailList = res.data.map(({ id, email } : EmailAccountData) => ( 
-        { 
-          id: id,
-          display: email
-        })
-      );
-      // @ts-ignore for now
-      let emailsDataMap = res.data.reduce((obj, item) => {
-        obj[item.id] = item;
-        return obj;
-      }, {});
-      setUnlinkedEmailList(emailList);
-      setUnlinkedEmailsDataMap(emailsDataMap);
-    }
-  }
-
-  const pullUserLinkedEmailAccounts = async (userId: string) => {
-    const authToken = await getAccessTokenSilently();
-    const queryString = `user=${userId}`;
-    const res = await getEmailAccounts(authToken, queryString)
-    if (!res.error) {
-      let emailList = res.data.map(({ id, email } : EmailAccountData) => ( 
-        { 
-          id: id,
-          display: email
-        })
-      );
-      // @ts-ignore for now
-      let emailsDataMap = res.data.reduce((obj, item) => {
-        obj[item.id] = item;
-        return obj;
-      }, {});
-      setUserLinkedEmails(emailList);
-      setUserLinkedEmailsDataMap(emailsDataMap);
-    }
-  }
-  
-  const pullUsers = async () => {
-    const authToken = await getAccessTokenSilently();
-    const queryString = showActiveOnly ? ACTIVE_FILTER_QUERY : undefined;
-    const res = await getVolunteerListLightweight(authToken, queryString);
-    if (!res.error) {
-      let nameList = res.data.map(({ first_name, last_name, id }: any) => ( 
-        { 
-          id: id,
-          display: first_name + " " + last_name,
-        })
-      );
-      // @ts-ignore for now
-      let usersDataMap = res.data.reduce((obj, item) => {
-        obj[item.id] = item;
-        return obj;
-      }, {});
-      setNameList(nameList);
-      setData(usersDataMap);
-    }
-  }
-
-  const handleLinkSubmit = async () => {
-    if (!selectedUnlinkedEmailId || !selectedUserId) {
-      return;
-    }
-    let body = { "user": selectedUserId };
-    const authToken = await getAccessTokenSilently();
-    const res = await patchEmailAccounts(authToken, selectedUnlinkedEmailId, body);
-    if (!res.error) {
-      setSuccessStatus(true);
-      // Refresh unlinked email accounts list
-      await pullUnlinkedEmailAccounts();
-      setSelectedUnlinkedEmailData({});
-      setSelectedUnlinkedEmailId("");
-    } else {
-      setErrorStatus(true);
-    }
-  }
-
-  const handleDelinkSubmit = async () => {
-    if (!selectedLinkedEmailId) {
-      return;
-    }
-    let body = { "user": null };
-    const authToken = await getAccessTokenSilently();
-    const res = await patchEmailAccounts(authToken, selectedLinkedEmailId, body);
-    if (!res.error) {
-      setSuccessStatus(true);
-      // Refresh lists
-      await pullUnlinkedEmailAccounts();
-      // Refresh user's linked emails if we're still in delink mode
-      if (mode === 'delink' && selectedUserId) {
-        await pullUserLinkedEmailAccounts(selectedUserId);
-      }
-      setSelectedLinkedEmailData({});
-      setSelectedLinkedEmailId("");
-    } else {
-      setErrorStatus(true);
-    }
-  }
-
-  const handleModeChange = (event: React.MouseEvent<HTMLElement>, newMode: 'link' | 'delink' | null) => {
-    if (newMode !== null) {
-      setMode(newMode);
-      // Clear selections when switching modes
-      setSelectedUnlinkedEmailData({});
-      setSelectedUnlinkedEmailId("");
-      setSelectedLinkedEmailData({});
-      setSelectedLinkedEmailId("");
-      setSelectedUserData({});
-      setSelectedUserId("");
-      setUserLinkedEmails([]);
-      setUserLinkedEmailsDataMap({});
-    }
+  const [toast, setToastState] = useState<Toast | null>(null);
+  // Kept separate from toast so the content stays rendered while the Snackbar animates out
+  const [toastOpen, setToastOpen] = useState(false);
+  const setToast = (next: Toast | null) => {
+    if (next) setToastState(next);
+    setToastOpen(!!next);
   };
 
-  // @ts-ignore for now
-  const handleNameOptionClick = (idList) => {
-    setSelectedUserId(idList[0]);
-    setSelectedUserData(usersDataMap[idList[0]]);
-    
-    // If in delink mode, fetch the user's linked email accounts
-    if (mode === 'delink') {
-      pullUserLinkedEmailAccounts(idList[0]);
+  const loadEmails = useCallback(async () => {
+    const authToken = await getAccessTokenSilently();
+    const res = await getEmailAccounts(authToken, 'user__isnull=true');
+    if (res.error) {
+      setLoadError(true);
+      return;
     }
-  }
-
-  // @ts-ignore for now
-  const handleUnlinkedEmailOptionClick = (idList) => {
-    setSelectedUnlinkedEmailId(idList[0]);
-    setSelectedUnlinkedEmailData(unlinkedEmailsDataMap[idList[0]]);
-  }
-
-  // @ts-ignore for now
-  const handleUserLinkedEmailOptionClick = (idList) => {
-    setSelectedLinkedEmailId(idList[0]);
-    setSelectedLinkedEmailData(userLinkedEmailsDataMap[idList[0]]);
-  }
+    setLoadError(false);
+    setEmails([...res.data].sort(byRecentCheckin));
+  }, [getAccessTokenSilently]);
 
   useEffect(() => {
-    pullUnlinkedEmailAccounts();
-    pullUsers();
-  }, [showActiveOnly]);
+    loadEmails();
+  }, [loadEmails]);
 
-  const scrollListNameProps = {
-    initialItemList: nameList,
-    handleOptionClick: handleNameOptionClick
-  }
-  
-  const scrollListUnlinkedEmailProps = {
-    initialItemList: unlinkedEmailList,
-    handleOptionClick: handleUnlinkedEmailOptionClick
-  }
+  const handleLinked = (email: UnlinkedEmailData, volunteer: BoardPerson) => {
+    setDialog(null);
+    setToast({ message: `Linked ${email.email} to ${volunteer.first_name} ${volunteer.last_name}`, severity: 'success' });
+    loadEmails();
+  };
 
-  const scrollListLinkedEmailProps = {
-    initialItemList: userLinkedEmails,
-    handleOptionClick: handleUserLinkedEmailOptionClick
-  }
+  const handleDelete = async (email: UnlinkedEmailData) => {
+    const detail = email.checkin_count
+      ? `Its ${describeCheckins(email)} aren't credited to any volunteer and will be deleted too.`
+      : 'It has no check-ins.';
+    if (!window.confirm(`Delete ${email.email}?\n\n${detail} This can't be undone.`)) return;
 
-  const scrollListUserLinkedEmailProps = {
-    initialItemList: userLinkedEmails,
-    handleOptionClick: handleUserLinkedEmailOptionClick
-  }
+    setDeletingId(email.id);
+    const authToken = await getAccessTokenSilently();
+    const res = await deleteEmailAccount(authToken, email.id);
+    setDeletingId(null);
+    if (res.error) {
+      setToast({ message: `Couldn't delete ${email.email}. Try again.`, severity: 'error' });
+      return;
+    }
+    setToast({ message: `Deleted ${email.email}`, severity: 'success' });
+    loadEmails();
+  };
+
+  const query = search.trim().toLowerCase();
+  const visibleEmails = (emails || []).filter(
+    (e) => e.email.toLowerCase().includes(query) || (e.display_name || '').toLowerCase().includes(query)
+  );
 
   return (
-    <>
-      <AlertToaster
-        errorStatus={errorStatus}
-        setErrorStatus={setErrorStatus}
-        successStatus={successStatus}
-        setSuccessStatus={setSuccessStatus}
-        successMessage={mode === 'link' ? "Email account linked successfully!" : "Email account delinked successfully!"}
-        errorMessage="Failed to update email account. Please try again."
+    <Box sx={{ maxWidth: 700 }}>
+      <Stack direction="row" alignItems="center" justifyContent="space-between">
+        <Typography variant="h6">
+          Unlinked emails{' '}
+          {emails && <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400 }}>({emails.length})</Box>}
+        </Typography>
+        <IconButton onClick={loadEmails} aria-label="refresh">
+          <RefreshIcon />
+        </IconButton>
+      </Stack>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+        Not credited to anyone until linked. Tap an email for options.
+      </Typography>
+
+      <TextField
+        placeholder="Search name or email"
+        type="search"
+        size="small"
+        fullWidth
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        inputProps={NO_AUTOCORRECT_INPUT_PROPS}
+        InputProps={{
+          startAdornment: (
+            <InputAdornment position="start">
+              <SearchIcon fontSize="small" />
+            </InputAdornment>
+          ),
+        }}
+        sx={{ mb: 1.5 }}
       />
 
-      {/* Mode Toggle */}
-      <Box sx={{ mb: 2 }}>
-        <ToggleButtonGroup
-          value={mode}
-          exclusive
-          onChange={handleModeChange}
-          aria-label="link or delink mode"
-        >
-          <ToggleButton value="link" aria-label="link mode">
-            Link Email Account
-          </ToggleButton>
-          <ToggleButton value="delink" aria-label="delink mode">
-            Delink Email Account
-          </ToggleButton>
-        </ToggleButtonGroup>
-      </Box>
-
-      {/* Link Mode */}
-      {mode === 'link' && (
-        <>
-          {/* User Selection Accordion */}
-          <Accordion defaultExpanded={false} sx={{ mt: 2 }}>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>
-                Select User to Link
-              </Typography>
-            </AccordionSummary>
-            <AccordionDetails>
-              <SearchScrollList {...scrollListNameProps} />
-              {selectedUserData && Object.keys(selectedUserData).length > 0 && (
-                <Box sx={{ mt: 2 }}>
-                  <Typography variant="h6" sx={{ textDecoration: 'underline' }} gutterBottom>
-                    Selected User: 
-                  </Typography>
-                  {Object.keys(selectedUserData).map((key) => (
-                    // @ts-ignore for now
-                    <p key={uuid()}>{key}: {selectedUserData[key] && renderField(key, selectedUserData[key])}</p>
-                  ))}
-                </Box>
-              )}
-            </AccordionDetails>
-          </Accordion>
-
-          {/* Unlinked Email Accounts Accordion */}
-          <Accordion defaultExpanded={false} sx={{ mt: 2 }}>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>
-                Select Unlinked Email Account ({unlinkedEmailList.length} available)
-              </Typography>
-            </AccordionSummary>
-            <AccordionDetails>
-              <SearchScrollList {...scrollListUnlinkedEmailProps} />
-              {selectedUnlinkedEmailData && Object.keys(selectedUnlinkedEmailData).length > 0 && (
-                <Box sx={{ mt: 2 }}>
-                  <Typography variant="h6" sx={{ textDecoration: 'underline' }} gutterBottom>
-                    Selected Email Account: 
-                  </Typography>
-                  {Object.keys(selectedUnlinkedEmailData).map((key) => (
-                    // @ts-ignore for now
-                    <p key={uuid()}>{key}: {selectedUnlinkedEmailData[key] && renderField(key, selectedUnlinkedEmailData[key])}</p>
-                  ))}
-                </Box>
-              )}
-            </AccordionDetails>
-          </Accordion>
-
-          {/* Link Button */}
-          <Box sx={{ mt: 2 }}>
-            <Button 
-              type="submit" 
-              variant="contained"
-              disabled={!selectedUnlinkedEmailId || !selectedUserId}
-              onClick={handleLinkSubmit}
-            >
-              Link Email Account
-            </Button>
-          </Box>
-        </>
+      {loadError && (
+        <Alert severity="error" action={<Button onClick={loadEmails}>Retry</Button>} sx={{ mb: 2 }}>
+          Couldn't load unlinked emails.
+        </Alert>
+      )}
+      {!emails && !loadError && <Typography color="text.secondary">Loading…</Typography>}
+      {emails && visibleEmails.length === 0 && (
+        <Paper variant="outlined" sx={{ p: 3, borderRadius: 2, textAlign: 'center' }}>
+          <Typography color="text.secondary">
+            {query ? `No unlinked emails match "${search.trim()}"` : 'Every check-in email is linked to a volunteer.'}
+          </Typography>
+        </Paper>
       )}
 
-      {/* Delink Mode */}
-      {mode === 'delink' && (
-        <>
-          {/* User Selection Accordion */}
-          <Accordion defaultExpanded={false} sx={{ mt: 2 }}>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>
-                Select User to Delink Email Accounts From
-              </Typography>
-            </AccordionSummary>
-            <AccordionDetails>
-              <SearchScrollList {...scrollListNameProps} />
-              {selectedUserData && Object.keys(selectedUserData).length > 0 && (
-                <Box sx={{ mt: 2 }}>
-                  <Typography variant="h6" sx={{ textDecoration: 'underline' }} gutterBottom>
-                    Selected User: 
+      {visibleEmails.length > 0 && (
+        <Paper variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
+          <List disablePadding>
+            {visibleEmails.map((email, i) => (
+              <ListItemButton
+                key={email.id}
+                divider={i < visibleEmails.length - 1}
+                disabled={deletingId === email.id}
+                onClick={(e) => setMenu({ anchor: e.currentTarget, email })}
+                sx={{ py: 1, px: 1.5, display: 'block' }}
+              >
+                {/* Line 1: name + last check-in; line 2: email + check-ins/hours waiting */}
+                <Stack direction="row" justifyContent="space-between" spacing={1}>
+                  <Typography fontWeight={600} noWrap>{email.display_name || 'No name given'}</Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>
+                    {formatDate(email.last_checkin)}
                   </Typography>
-                  {Object.keys(selectedUserData).map((key) => (
-                    // @ts-ignore for now
-                    <p key={uuid()}>{key}: {selectedUserData[key] && renderField(key, selectedUserData[key])}</p>
-                  ))}
-                </Box>
-              )}
-            </AccordionDetails>
-          </Accordion>
-
-          {/* User's Linked Email Accounts Accordion */}
-          {selectedUserId && (
-            <Accordion defaultExpanded={false} sx={{ mt: 2 }}>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>
-                  Select Email Account to Delink ({userLinkedEmails.length} linked)
-                </Typography>
-              </AccordionSummary>
-              <AccordionDetails>
-                <SearchScrollList {...scrollListUserLinkedEmailProps} />
-                {selectedLinkedEmailData && Object.keys(selectedLinkedEmailData).length > 0 && (
-                  <Box sx={{ mt: 2 }}>
-                    <Typography variant="h6" sx={{ textDecoration: 'underline' }} gutterBottom>
-                      Selected Email Account: 
-                    </Typography>
-                    {Object.keys(selectedLinkedEmailData).map((key) => (
-                      // @ts-ignore for now
-                      <p key={uuid()}>{key}: {selectedLinkedEmailData[key] && renderField(key, selectedLinkedEmailData[key])}</p>
-                    ))}
-                  </Box>
-                )}
-              </AccordionDetails>
-            </Accordion>
-          )}
-
-          {/* Delink Button */}
-          <Box sx={{ mt: 2 }}>
-            <Button 
-              type="submit" 
-              variant="contained"
-              color="warning"
-              disabled={!selectedLinkedEmailId}
-              onClick={handleDelinkSubmit}
-            >
-              Delink Email Account
-            </Button>
-          </Box>
-        </>
+                </Stack>
+                <Stack direction="row" justifyContent="space-between" spacing={1}>
+                  <Typography variant="body2" color="text.secondary" noWrap>{email.email}</Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>{formatStats(email)}</Typography>
+                </Stack>
+              </ListItemButton>
+            ))}
+          </List>
+        </Paper>
       )}
-    </>
+
+      <Menu
+        anchorEl={menu?.anchor}
+        open={!!menu}
+        onClose={() => setMenu(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+      >
+        <MenuItem onClick={() => { setDialog({ email: menu!.email, mode: 'link' }); setMenu(null); }}>
+          <ListItemIcon><LinkIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>Link to volunteer…</ListItemText>
+        </MenuItem>
+        <MenuItem onClick={() => { setDialog({ email: menu!.email, mode: 'create' }); setMenu(null); }}>
+          <ListItemIcon><PersonAddAltIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>Create volunteer</ListItemText>
+        </MenuItem>
+        <MenuItem onClick={() => { const email = menu!.email; setMenu(null); handleDelete(email); }} sx={{ color: 'error.main' }}>
+          <ListItemIcon><DeleteOutlineIcon fontSize="small" color="error" /></ListItemIcon>
+          <ListItemText>Delete</ListItemText>
+        </MenuItem>
+      </Menu>
+
+      <EmailVolunteerDialog
+        email={dialog?.email || null}
+        mode={dialog?.mode || 'link'}
+        confirmLink
+        onClose={() => setDialog(null)}
+        onDone={(volunteer) => dialog && handleLinked(dialog.email, volunteer)}
+        onError={() => setToast({ message: "Couldn't link the email. Try again.", severity: 'error' })}
+      />
+
+      <Snackbar
+        open={toastOpen}
+        autoHideDuration={3000}
+        onClose={(_, reason) => reason !== 'clickaway' && setToast(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        {toast ? (
+          <Alert severity={toast.severity} variant="filled" onClose={() => setToast(null)}>
+            {toast.message}
+          </Alert>
+        ) : <span />}
+      </Snackbar>
+    </Box>
   );
 }

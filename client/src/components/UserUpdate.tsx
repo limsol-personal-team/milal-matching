@@ -4,9 +4,9 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import React, { useState, useEffect } from 'react';
 import { v4 as uuid } from 'uuid';
 import AlertToaster from './AlertToaster';
-import { getUserData, putUserData, getVolunteerHours, getEmailAccounts, getVolunteerListLightweight, deleteUserData } from '../utils/serverFunctions';
+import { getUserData, putUserData, getVolunteerHours, getEmailAccounts, getVolunteerListLightweight, getMilalFriendListLightweight, deleteUserData } from '../utils/serverFunctions';
 import { useAuth0 } from '@auth0/auth0-react';
-import { UserFormSchema } from '../utils/formSchemas';
+import { UserFormSchema, MilalFriendFormSchema } from '../utils/formSchemas';
 import { UserTypes, ACTIVE_FILTER_QUERY } from '../utils/constants';
 import { VolunteerData, VolunteerHoursData } from '../types/modelSchema';
 import { SearchScrollList, ScrollListProps } from './SearchScrollList';
@@ -22,7 +22,9 @@ export interface UserUpdateProps {
 export default function UserUpdate({ userType }: UserUpdateProps) {
   const { getAccessTokenSilently } = useAuth0();
   const { showActiveOnly } = useActiveFilter();
-  
+  const isVolunteer = userType === UserTypes.Volunteers;
+  const formSchema = isVolunteer ? UserFormSchema : MilalFriendFormSchema;
+
   const [nameList, setNameList] = useState<Object[]>([]);
   const [usersDataMap, setData] = useState<any>({});
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
@@ -55,33 +57,16 @@ export default function UserUpdate({ userType }: UserUpdateProps) {
     const authToken = await getAccessTokenSilently();
     const queryString = showActiveOnly ? ACTIVE_FILTER_QUERY : undefined;
     
-    if (userType === UserTypes.Volunteers) {
-      // Use lightweight endpoint for volunteers
-      const res = await getVolunteerListLightweight(authToken, queryString);
-      if (!res.error) {
-        let nameList = res.data.map(({ first_name, last_name, id }: any) => ({
-          id: id,
-          display: first_name + " " + last_name,
-        }));
-        setNameList(nameList);
-      }
-    } else {
-      // Use regular endpoint for other user types
-      const res = await getUserData(authToken, userType, queryString);
-      if (!res.error) {
-        let nameList = res.data.map(({ first_name, last_name, id }: VolunteerData) => ({
-          id: id,
-          display: first_name + " " + last_name,
-        }));
-        
-        let usersDataMap = res.data.reduce((obj: any, item: any) => {
-          obj[item.id] = item;
-          return obj;
-        }, {});
-        
-        setNameList(nameList);
-        setData(usersDataMap);
-      }
+    // Use lightweight endpoints for the list; full data is fetched on selection
+    const res = isVolunteer
+      ? await getVolunteerListLightweight(authToken, queryString)
+      : await getMilalFriendListLightweight(authToken, queryString);
+    if (!res.error) {
+      let nameList = res.data.map(({ first_name, last_name, id }: any) => ({
+        id: id,
+        display: first_name + " " + last_name,
+      }));
+      setNameList(nameList);
     }
   };
 
@@ -126,9 +111,9 @@ export default function UserUpdate({ userType }: UserUpdateProps) {
     if (userData) {
       setSelectedUserData(userData);
       
-      // Pre-populate form with existing data from UserFormSchema fields only
+      // Pre-populate form with existing data from the user type's schema fields only
       const initialFormValues: Record<string, any> = {};
-      UserFormSchema.forEach(({ key, props }) => {
+      formSchema.forEach(({ key, props }) => {
         if (userData[props.name] !== undefined && userData[props.name] !== null) {
           // Handle date formatting
           if (props.type === 'date' && userData[props.name]) {
@@ -149,13 +134,11 @@ export default function UserUpdate({ userType }: UserUpdateProps) {
       setFormValues(initialFormValues);
       setIsFormValid(true);
 
-      // Load volunteer hours for the selected user
-      if (userType === UserTypes.Volunteers) {
+      // Volunteer hours and linked email accounts only exist for volunteers
+      if (isVolunteer) {
         await loadVolunteerHours(userId);
+        await loadLinkedEmails(userId);
       }
-
-      // Load linked email accounts
-      await loadLinkedEmails(userId);
     }
   };
 
@@ -272,6 +255,18 @@ export default function UserUpdate({ userType }: UserUpdateProps) {
     // Refresh linked emails
     if (selectedUserId) {
       loadLinkedEmails(selectedUserId);
+    }
+  };
+
+  // Delinking moves that email's hours off the volunteer, so refresh their hours and totals too
+  const handleEmailDelinked = async () => {
+    setSuccessStatus(true);
+    if (!selectedUserId) return;
+    loadLinkedEmails(selectedUserId);
+    loadVolunteerHours(selectedUserId);
+    const updatedUserData = await loadFullUserData(selectedUserId);
+    if (updatedUserData) {
+      setSelectedUserData(updatedUserData);
     }
   };
 
@@ -552,7 +547,7 @@ export default function UserUpdate({ userType }: UserUpdateProps) {
                   <form onSubmit={handleSubmit}>
                     <FormControl fullWidth>
                       <Stack spacing={2}>
-                        {UserFormSchema.map(renderFormField)}
+                        {formSchema.map(renderFormField)}
                       </Stack>
                     </FormControl>
                     
@@ -648,7 +643,9 @@ export default function UserUpdate({ userType }: UserUpdateProps) {
               Delete User
             </Button>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              This will permanently delete the user but not all associated data (e.g. volunteer hours and email account links).
+              {isVolunteer
+                ? 'This will permanently delete the user but not all associated data (e.g. volunteer hours and email account links).'
+                : 'This will permanently delete the user but not their past match records.'}
             </Typography>
           </Box>
         </Box>
@@ -687,6 +684,8 @@ export default function UserUpdate({ userType }: UserUpdateProps) {
         onUpdate={handleEmailUpdate}
         onSuccess={handleEmailSuccess}
         onError={handleEmailError}
+        volunteerName={selectedUserData ? `${selectedUserData.first_name} ${selectedUserData.last_name}` : undefined}
+        onDelinked={handleEmailDelinked}
       />
     </>
   );

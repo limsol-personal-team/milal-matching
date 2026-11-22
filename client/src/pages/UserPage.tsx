@@ -54,7 +54,7 @@ export default function UserPage() {
         <Tabs value={value} onChange={handleChange} aria-label="basic tabs example">
           <Tab label="Create" {...a11yProps(0)} />
           <Tab label="View/Update" {...a11yProps(1)} />
-          <Tab label="Link/Delink" {...a11yProps(2)} />
+          <Tab label="Unlinked emails" {...a11yProps(2)} />
         </Tabs>
       </Box>
       <CustomTabPanel value={value} index={0}>
@@ -64,7 +64,7 @@ export default function UserPage() {
         <UserUpdate userType={UserTypes.Volunteers}/>
       </CustomTabPanel>
       <CustomTabPanel value={value} index={2}>
-        <UserLink userType={UserTypes.Volunteers}/>
+        <UserLink />
       </CustomTabPanel>
     </Box>
   );

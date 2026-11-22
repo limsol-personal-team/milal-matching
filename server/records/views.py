@@ -8,14 +8,14 @@ from records.models import MilalMatching, VolunteerHours
 from records.serializers import MilalMatchingSerializer, VolunteerHoursSerializer
 from django.core.mail import EmailMessage
 from django.conf import settings
-from django.db.models import Sum
+from django.db.models import Count, Sum
 import os
 import tempfile
 import subprocess
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from authz.permissions import HasAdminPermission
-from users.models import Volunteer, EmailAccount
+from users.models import Volunteer, EmailAccount, MilalFriend
 from users.utils import calculate_volunteer_hours_with_bonus
 from records.utils import (
     check_libreoffice, convert_datetime_to_month_year, generate_docx_report,
@@ -181,6 +181,101 @@ class MilalMatchingViewSet(viewsets.ModelViewSet):
                 {'error': f'An error occurred: {str(e)}'}, 
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path="today_board",
+        url_name="today_board",
+    )
+    def today_board(self, request):
+        """
+        Everything the mobile matching board needs for today in one request:
+        checked-in volunteers, check-ins from unlinked emails, friends, today's matches,
+        each checked-in volunteer's friend history (last 180 days) for suggestions, and which
+        friends attended in the last 4 weeks (listed first in the picker).
+
+        Query parameters:
+        - active_only: boolean (default: true) - only include active Milal friends
+        """
+        local_date = timezone.localtime(timezone.now()).date()
+        active_only = request.query_params.get("active_only", "true").lower() == "true"
+
+        checkins = VolunteerHours.objects.filter(
+            service_type=VolunteerHours.SATURDAY_AGAPE[0],
+            service_date__date=local_date,
+        ).select_related("volunteer", "email")
+
+        volunteers = {}
+        unlinked = {}
+        for checkin in checkins:
+            if checkin.volunteer:
+                volunteers[checkin.volunteer.id] = checkin.volunteer
+            elif checkin.email and not checkin.email.user_id:
+                unlinked[checkin.email.id] = checkin.email
+
+        friends = MilalFriend.objects.all().order_by("first_name", "last_name")
+        if active_only:
+            friends = friends.filter(active=True)
+
+        matches = MilalMatching.objects.filter(match_date=local_date).values(
+            "id", "volunteer", "milal_friend", "created_at"
+        )
+
+        recent_friend_ids = (
+            MilalMatching.objects.filter(
+                match_date__gte=local_date - timedelta(days=28),
+                match_date__lt=local_date,
+                milal_friend__isnull=False,
+            )
+            .values_list("milal_friend", flat=True)
+            .distinct()
+        )
+
+        history = (
+            MilalMatching.objects.filter(
+                match_date__gte=local_date - timedelta(days=180),
+                match_date__lt=local_date,
+                volunteer__in=volunteers.keys(),
+                milal_friend__isnull=False,
+            )
+            .values("volunteer", "milal_friend")
+            .annotate(count=Count("id"))
+            # Most times together first; name breaks ties so chip order is stable between refreshes
+            .order_by("-count", "milal_friend__first_name", "milal_friend__last_name")
+        )
+        suggestions = {}
+        for row in history:
+            suggestions.setdefault(str(row["volunteer"]), []).append(
+                {"milal_friend": str(row["milal_friend"]), "count": row["count"]}
+            )
+
+        return Response({
+            "date": local_date.isoformat(),
+            "volunteers": [
+                {"id": str(v.id), "first_name": v.first_name, "last_name": v.last_name}
+                for v in sorted(volunteers.values(), key=lambda v: (v.first_name, v.last_name))
+            ],
+            "unlinked_checkins": [
+                {"email_id": str(e.id), "email": e.email, "display_name": e.display_name}
+                for e in sorted(unlinked.values(), key=lambda e: e.display_name.lower())
+            ],
+            "friends": [
+                {"id": str(f.id), "first_name": f.first_name, "last_name": f.last_name}
+                for f in friends
+            ],
+            "matches": [
+                {
+                    "id": str(m["id"]),
+                    "volunteer": str(m["volunteer"]) if m["volunteer"] else None,
+                    "milal_friend": str(m["milal_friend"]) if m["milal_friend"] else None,
+                    "created_at": m["created_at"],
+                }
+                for m in matches
+            ],
+            "recent_friend_ids": [str(friend_id) for friend_id in recent_friend_ids],
+            "suggestions": suggestions,
+        })
 
 class VolunteerHoursViewSet(viewsets.ModelViewSet):
     """

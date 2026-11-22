@@ -115,6 +115,14 @@ export const getMatchDataWithRecommendations = async (authToken: any, queryStrin
   return callExternalApi(config, authToken);
 }
 
+export const getTodayBoard = async (authToken: any, activeOnly: boolean = true) => {
+  const config: AxiosRequestConfig = {
+    url: `/api/records/today_board?active_only=${activeOnly}`,
+    method: "GET"
+  }
+  return callExternalApi(config, authToken);
+}
+
 export const getVolunteerHours = async (authToken: any, volunteerId: any) => {
   let url = "/api/volunteer_hours";
   if (volunteerId) {
@@ -169,6 +177,15 @@ export const patchEmailAccounts = async (authToken: any, emailId: any, data: any
     url: `/api/email_accounts/${emailId}`,
     method: "PATCH",
     data: data
+  }
+  return callExternalApi(config, authToken);
+}
+
+// Server only allows deleting unlinked emails; their unclaimed hours are deleted with them
+export const deleteEmailAccount = async (authToken: any, emailId: string) => {
+  const config: AxiosRequestConfig = {
+    url: `/api/email_accounts/${emailId}`,
+    method: "DELETE"
   }
   return callExternalApi(config, authToken);
 }

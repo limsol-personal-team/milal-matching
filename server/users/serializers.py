@@ -147,6 +147,11 @@ class MilalFriendSerializer(MilalFriendMixin, serializers.ModelSerializer):
 
 
 class EmailAccountSerializer(serializers.ModelSerializer):
+    # Annotated on the viewset queryset; skipped when absent (e.g. responses to create/update)
+    checkin_count = serializers.IntegerField(read_only=True)
+    total_hours = serializers.FloatField(read_only=True)
+    last_checkin = serializers.DateTimeField(read_only=True)
+
     def update(self, instance, validated_data):
         super().update(instance, validated_data)
         if "user" in validated_data.keys():
