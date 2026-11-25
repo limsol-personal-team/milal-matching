@@ -29,13 +29,29 @@ function runCommand(command) {
   }
 }
 
+// Repository URI from the CDK MilalImageRepo stack (infra/cdk), so the default follows whatever CDK created
+function repositoryFromStack(awsProfile, awsRegion) {
+  try {
+    return execSync(
+      `aws cloudformation describe-stacks --stack-name MilalImageRepo --profile "${awsProfile}" --region "${awsRegion}" ` +
+      `--query "Stacks[0].Outputs[?OutputKey=='RepositoryUri'].OutputValue" --output text`
+    ).toString().trim();
+  } catch (error) {
+    return '';
+  }
+}
+
 // Main function
 async function main() {
   // Get command line arguments
   const args = process.argv.slice(2);
-  const repository = args[0] || '491362634851.dkr.ecr.us-east-1.amazonaws.com/milal-app';
   const awsRegion = args[1] || 'us-east-1';
   const awsProfile = args[2] || 'default';
+  const repository = args[0] || repositoryFromStack(awsProfile, awsRegion);
+  if (!repository) {
+    console.error(`${colors.red}❌ No repository given and the MilalImageRepo stack output wasn't found.${colors.reset}`);
+    process.exit(1);
+  }
 
   console.log(`${colors.cyan}🚀 Building and pushing Docker image to ECR${colors.reset}`);
   console.log(`Repository: ${repository}`);

@@ -296,8 +296,8 @@ docker build -t YOUR_ECR_TAG/milal-app .
 
 docker push YOUR_ECR_TAG/milal-app:latest
 
-# Server runs on App Runner (MilalAppServer) with auto-deploy from ECR :latest — pushing the image deploys it.
-# Easiest: cd server && node deploy_scripts/deploy-to-ecr.js
+# Infra is AWS CDK in infra/cdk (see docs/infrastructure.md). App Runner auto-deploys from ECR :latest,
+# so pushing the image deploys the server: cd server && node deploy_scripts/deploy-to-ecr.js
 
 ```
 
@@ -305,7 +305,7 @@ Client Environment Vars:
 - Create `client/.env.production` to use prod env values when running `npm run build`. See Client section above for variables to set.
 
 Server Environment Vars:
-- Update environment vars in the App Runner service (MilalAppServer) configuration
+- Plain env vars live in `infra/cdk/lib/config.ts` (deploy with CDK); secrets in AWS Secrets Manager `milal-app/*` and SSM `/milal-app/*` (see `infra/runbook.md`)
 
 
 ## Tips

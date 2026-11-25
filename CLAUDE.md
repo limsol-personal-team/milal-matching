@@ -7,6 +7,7 @@ manual entry, emailed PDF hour reports).
 - `client/` — React 18 + TypeScript SPA (create-react-app), MUI (primary) + a little antd. See `client/CLAUDE.md`.
 - `server/` — Django 3.2 + DRF REST API, Postgres (prod) / SQLite (dev), Redis cache. See `server/CLAUDE.md`.
 - `docs/agent/` — deeper reference: `architecture.md` (flows, auth, deploy), `api.md` (endpoint ↔ client function contract).
+- `docs/infrastructure.md` — AWS inventory, system diagram (Mermaid), costs. `infra/` — CDK app + `infra/CLAUDE.md` rules + runbook.
 - `notes/DesignDoc.md` — original product requirements (historical).
 - `.claude/commands/` — project slash commands (`/prod-shell-setup`, `/query-recent-checkins`, `/sync-agent-docs`).
 
@@ -54,7 +55,7 @@ These files are the fast-start context for every session, so stale docs are bugs
 | a `serverFunctions.tsx` helper                       | `docs/agent/api.md`                      |
 | a route, page, nav item, or major component          | `client/CLAUDE.md`                       |
 | a management command                                 | `server/CLAUDE.md` → Management commands (and root `README.md`) |
-| env vars, deploy, infra, auth flow                   | `docs/agent/architecture.md`             |
+| env vars, deploy, infra, auth flow                   | `docs/agent/architecture.md` (+ `docs/infrastructure.md` for AWS resources) |
 | discovered a non-obvious gotcha                      | the "Gotchas" section of the closest doc |
 
 Keep entries terse — describe *what exists and why it's surprising*, not code that's easy to read directly.

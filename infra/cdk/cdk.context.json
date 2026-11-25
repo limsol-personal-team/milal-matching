@@ -1,0 +1,22 @@
+{
+  "vpc-provider:account=491362634851:filter.vpc-id=vpc-036bcff69989a8472:region=us-east-1:returnAsymmetricSubnets=true": {
+    "vpcId": "vpc-036bcff69989a8472",
+    "vpcCidrBlock": "172.31.0.0/16",
+    "ownerAccountId": "491362634851",
+    "availabilityZones": [],
+    "subnetGroups": [
+      {
+        "name": "Public",
+        "type": "Public",
+        "subnets": [
+          {
+            "subnetId": "subnet-015cf7e5eae97d457",
+            "cidr": "172.31.16.0/20",
+            "availabilityZone": "us-east-1d",
+            "routeTableId": "rtb-07089c30efa59b16d"
+          }
+        ]
+      }
+    ]
+  }
+}

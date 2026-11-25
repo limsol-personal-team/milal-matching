@@ -28,14 +28,26 @@ function runCommand(command) {
   }
 }
 
+// Read an output of the CDK MilalEdge stack (infra/cdk), so defaults follow whatever CDK created
+function edgeStackOutput(key, awsProfile, awsRegion) {
+  try {
+    return execSync(
+      `aws cloudformation describe-stacks --stack-name MilalEdge --profile "${awsProfile}" --region "${awsRegion}" ` +
+      `--query "Stacks[0].Outputs[?OutputKey=='${key}'].OutputValue" --output text`
+    ).toString().trim();
+  } catch (error) {
+    return '';
+  }
+}
+
 // Main function
 async function main() {
   // Get command line arguments
   const args = process.argv.slice(2);
-  const bucketName = args[0] || 'milal-react-app';
   const awsProfile = args[1] || 'default';
   const awsRegion = args[2] || 'us-east-1';
-  const cloudfrontId = args[3] || 'E3N5MYFVJ0YF81';
+  const bucketName = args[0] || edgeStackOutput('ClientBucketName', awsProfile, awsRegion);
+  const cloudfrontId = args[3] || edgeStackOutput('DistributionId', awsProfile, awsRegion);
 
   // Check if bucket name is provided
   if (!bucketName) {

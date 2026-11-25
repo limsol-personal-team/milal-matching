@@ -1,0 +1,13 @@
+# Keep local secrets, dev data and caches out of the server image (build context is server/).
+# Keep records/templates/volunteer_report_template.docx: it's gitignored but reports need it.
+.env*
+.envShell
+utils/credentials.json
+*.sqlite3
+*.db
+*.rdb
+**/__pycache__
+**/*.pyc
+.DS_Store
+.python-version
+deploy_scripts
