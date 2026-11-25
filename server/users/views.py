@@ -189,6 +189,7 @@ class EmailAccountViewSet(viewsets.ModelViewSet):
             total_hours=Sum("volunteerhours__hours"),
             last_checkin=Max("volunteerhours__service_date"),
         )
+        .select_related("user")
         .order_by("-created_at")
     )
     serializer_class = EmailAccountSerializer
@@ -196,7 +197,22 @@ class EmailAccountViewSet(viewsets.ModelViewSet):
         "user": ["exact", "isnull"],
         "email": ["exact"],
         "display_name": ["icontains"],
+        "group_added_at": ["isnull"],
     }
+
+    @action(detail=False, methods=["post"])
+    def mark_group_added(self, request):
+        """
+        Mark emails as added to the Milal Google Group (done by hand in Google Groups).
+        Body: {"ids": [...]} — only the emails the staff member actually copied, so ones linked meanwhile stay pending.
+        """
+        ids = request.data.get("ids")
+        if not ids or not isinstance(ids, list):
+            return Response({"error": "ids (list) is required"}, status=status.HTTP_400_BAD_REQUEST)
+        updated = EmailAccount.objects.filter(
+            id__in=ids, user__isnull=False, group_added_at__isnull=True
+        ).update(group_added_at=timezone.now())
+        return Response({"updated": updated}, status=status.HTTP_200_OK)
 
     def destroy(self, request, *args, **kwargs):
         """

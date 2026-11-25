@@ -22,7 +22,7 @@ Run commands from `server/` with the root venv active (`source ../venv/bin/activ
 ```
 Volunteer (first_name, last_name, dob, description, active, graduation_year, bonus_percentage)
   ↑ user (FK, SET_NULL, nullable)
-EmailAccount (email, display_name)          ← created automatically at QR check-in
+EmailAccount (email, display_name, group_added_at)  ← created automatically at QR check-in
   ↑ email (FK)              ↑ volunteer (FK)
 VolunteerHours (service_type, service_date [datetime], hours [float], description)
 MilalMatching (match_date [date, auto_now_add], volunteer FK nullable, milal_friend FK)
@@ -53,6 +53,9 @@ MilalFriend (first_name, last_name, dob, description, active)
   creates `saturday_agape` hours with `volunteer=account.user` (may be null until linked).
 - **Linking emails**: PATCHing `EmailAccount.user` back-fills `volunteer` on all that email's `VolunteerHours`
   (`EmailAccountSerializer.update`). Delinking (`user: null`) therefore removes those hours from the volunteer.
+- **Milal email group**: a consumer Google Group (no API), so members are added by hand. `group_added_at` null +
+  linked = "to add" list on Volunteers → Emails; `POST email_accounts/mark_group_added {ids}` records it. Migration
+  0004 marked every email linked at deploy time as already added.
 - **Deleting emails**: `EmailAccountViewSet.destroy` refuses linked emails and deletes an unlinked email's
   volunteer-less hours with it — otherwise they'd be orphaned (no volunteer, no email) since the FK is SET_NULL.
 - **Reports** (`volunteer_hours/send_volunteer_report`): per volunteer → DOCX from template → PDF via LibreOffice
@@ -85,4 +88,4 @@ MilalFriend (first_name, last_name, dob, description, active)
 - `DEBUG` off ⇒ browsable API disabled (JSON renderer only).
 - Prod container runs `migrate` then `redis-server` then `gunicorn` (see `Dockerfile`) — migrations auto-apply on deploy.
 
-_Last synced: 6ea6916 (2026-11-21)_
+_Last synced: c9e425f (2026-11-23)_

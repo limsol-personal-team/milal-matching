@@ -15,6 +15,7 @@ Auth0 JWT, **Public** = none (anon throttled 10/min/IP). Client helpers live in
 | `GET/POST /milal_friends`, `/milal_friends/{id}` | Admin | same helpers with `UserTypes.MilalFriends` | `recommended_match` uses 60-day window. Filters: `id`, `first_name`, `last_name` (icontains), `active`. |
 | `GET /milal_friends/list_lightweight` | Admin | `getMilalFriendListLightweight` | `?include_day_matched=true` |
 | `GET/POST /email_accounts`, `PATCH /email_accounts/{id}` | Admin | `getEmailAccounts` / `postEmailAccount` / `patchEmailAccounts` | Filters: `user`, `user__isnull`, `email`, `display_name__icontains`. List/retrieve include annotated `checkin_count`, `total_hours`, `last_checkin`. PATCH `user` back-fills hours — including `user: null` (delink), which strips that email's hours from the volunteer. |
+| `POST /email_accounts/mark_group_added` | Admin | `markEmailsGroupAdded` | `{ids: [...]}` → sets `group_added_at=now` on those linked, not-yet-added emails. Returns `{updated}`. Filter `group_added_at__isnull` + `user__isnull=false` gives the to-add list; responses include `volunteer_name`. |
 | `DELETE /email_accounts/{id}` | Admin | `deleteEmailAccount` | Unlinked only (400 if linked). Atomically deletes the email's hours with no volunteer; hours credited to a volunteer are kept (email set null). Returns `{deleted_hours}`. |
 
 ## Matching & hours — `records/views.py`
@@ -52,4 +53,4 @@ Change these together or things silently break:
 | Model fields | `users/models.py`, `records/models.py`, serializers | `types/modelSchema.tsx`, local interfaces in components, `utils/formSchemas.tsx` |
 | Resource paths | router in `server/urls.py` | `UserTypes` enum + URLs in `serverFunctions.tsx` |
 
-_Last synced: 6ea6916 (2026-11-21)_
+_Last synced: c9e425f (2026-11-23)_

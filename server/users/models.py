@@ -36,3 +36,8 @@ class EmailAccount(BaseModel):
     display_name = models.CharField(
         help_text="Display name set for email account", max_length=50, blank=True
     )
+    group_added_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When this email was added to the Milal Google Group (managed by hand; null = still to add)",
+    )

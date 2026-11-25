@@ -190,6 +190,16 @@ export const deleteEmailAccount = async (authToken: any, emailId: string) => {
   return callExternalApi(config, authToken);
 }
 
+// Record that these linked emails were added (by hand) to the Milal Google Group
+export const markEmailsGroupAdded = async (authToken: any, ids: string[]) => {
+  const config: AxiosRequestConfig = {
+    url: "/api/email_accounts/mark_group_added",
+    method: "POST",
+    data: { ids }
+  }
+  return callExternalApi(config, authToken);
+}
+
 export const postEmailAccount = async (authToken: any, data: any) => {
   const config: AxiosRequestConfig = {
     url: "/api/email_accounts",

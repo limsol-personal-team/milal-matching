@@ -31,7 +31,7 @@ are proxied to Django on :8000.
 | `/checkin` (public) | `public/CheckinPage` | `SigninForm` — only shows if navigated from `checkin-auth` (`location.state.from === AUTH_REDIRECT`) |
 | `/checkin-auth/:token` (public) | `public/CheckinAuthPage` | validates QR token, redirects to `/checkin` |
 | `/ops/home` | `HomePage` | — |
-| `/ops/volunteers` | `UserPage` | `UserCreate`, `UserUpdate` (incl. `VolunteerHoursUpdate`, `EmailAccountUpdate` — edit + Delink with hours warning), `UserLink` ("Unlinked emails" inbox: compact two-line rows with check-in stats; tap a row for Link to… / Create volunteer / Delete) |
+| `/ops/volunteers` | `UserPage` | `UserCreate`, `UserUpdate` (incl. `VolunteerHoursUpdate`, `EmailAccountUpdate` — edit + Delink with hours warning), `UserLink` ("Emails" tab: "Add to email group" list in batches of 10 (Google Groups limit), each with Copy / Mark added, plus "Copy message" (invite text with the group unsubscribe address, `GROUP_INVITE_MESSAGE`) above the "Unlinked emails" inbox: compact two-line rows with check-in stats; tap a row for Link to… / Create volunteer / Delete) |
 | `/ops/milal-friends` | `MilalFriendPage` | `UserCreate`, `UserUpdate` (view/edit/delete; volunteer-only sections hidden), `AttendanceCalendar` (daily/range views + "Export to Excel") |
 | `/ops/matching` | `MatchingPage` | `MatchBoard` ("Today", default tab — mobile volunteer-first board: polls `today_board` every 20s, bottom-sheet friend picker, per-pair remove + Undo, set up unlinked check-ins), `UserMatch` ("Classic", original two-list UI, kept as fallback). Last tab remembered in localStorage by name (`matchingPageTabName`). |
 | `/ops/volunteer-hours` | `HoursPage` | `HoursCreate` (bulk create), `Report` (email PDF reports) |
@@ -71,4 +71,4 @@ decoded access token (else → `/401`).
 - `REACT_APP_SERVER_URL` exists in env files but is unused — axios calls are relative `/api/...`.
 - Google OAuth client ID is hard-coded in `App.tsx` (legacy; Auth0 is the real auth).
 
-_Last synced: 6ea6916 (2026-11-21)_
+_Last synced: c9e425f (2026-11-23)_

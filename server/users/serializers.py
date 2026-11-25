@@ -151,6 +151,10 @@ class EmailAccountSerializer(serializers.ModelSerializer):
     checkin_count = serializers.IntegerField(read_only=True)
     total_hours = serializers.FloatField(read_only=True)
     last_checkin = serializers.DateTimeField(read_only=True)
+    volunteer_name = serializers.SerializerMethodField()
+
+    def get_volunteer_name(self, obj):
+        return f"{obj.user.first_name} {obj.user.last_name}" if obj.user else None
 
     def update(self, instance, validated_data):
         super().update(instance, validated_data)

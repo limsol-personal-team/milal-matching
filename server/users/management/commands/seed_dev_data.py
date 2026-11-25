@@ -148,13 +148,20 @@ class Command(BaseCommand):
     def _seed_emails(self, volunteers):
         """Returns {volunteer.id: primary EmailAccount}"""
         primary = {}
+        # Two active volunteers (Sarah Han, Caleb Lim) are left "to add" so the email group list has entries
+        pending_group = {v.id for v in volunteers[-4:-2]}
         for volunteer, (first, last, _, _, _, extra) in zip(volunteers, VOLUNTEERS):
             addresses = [f"{first}.{last}@example.com".lower()]
             addresses += [f"{first}.{last}.alt{i}@example.com".lower() for i in range(1, extra + 1)]
             for address in addresses:
                 account, _ = EmailAccount.objects.update_or_create(
                     id=seed_id("email", address),
-                    defaults={"email": address, "display_name": f"{first} {last}", "user": volunteer},
+                    defaults={
+                        "email": address,
+                        "display_name": f"{first} {last}",
+                        "user": volunteer,
+                        "group_added_at": None if volunteer.id in pending_group else timezone.now(),
+                    },
                 )
                 primary.setdefault(volunteer.id, account)
 
