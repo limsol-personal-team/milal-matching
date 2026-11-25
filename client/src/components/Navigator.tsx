@@ -5,6 +5,7 @@ import SettingsIcon from "@mui/icons-material/Settings";
 import AccessTimeFilledIcon from '@mui/icons-material/AccessTimeFilled';
 import JoinInnerIcon from '@mui/icons-material/JoinInner';
 import DeveloperBoardIcon from '@mui/icons-material/DeveloperBoard';
+import EmailIcon from '@mui/icons-material/Email';
 import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
 import Drawer, { DrawerProps } from "@mui/material/Drawer";
@@ -39,6 +40,11 @@ const categories = [
         id: "Hours",
         slug: "volunteer-hours",
         icon: <AccessTimeFilledIcon />,
+      },
+      {
+        id: "Email",
+        slug: "email",
+        icon: <EmailIcon />,
       },
       {
         id: "Check-In QR",

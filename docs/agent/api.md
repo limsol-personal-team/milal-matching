@@ -42,6 +42,19 @@ Auth0 JWT, **Public** = none (anon throttled 10/min/IP). Client helpers live in
 | `POST /cache/clear_serializer` | Auth | `postClearSerializerCache` | Deletes `SERIALIZER_CACHE*` Redis keys. |
 | `GET /ping` (not under `/api`) | Public, unthrottled | — | Health check. |
 
+## Weekly announcement — `announcements/views.py`
+
+| Method & path | Auth | Client helper | Notes |
+|---|---|---|---|
+| `GET /announcements/overview` | Admin | `getAnnouncementOverview` | `{settings, schedule: {configured, expression, in_sync, error}, weeks: [next 6 Saturdays], recent: [last 4 attempted]}`. Each week: overrides + `send_at`, `status` (standard/custom/no_milal/sent/failed), sent log. |
+| `PUT /announcements/settings` | Admin | `putAnnouncementSettings` | Partial. A send day/time change also moves the AWS schedule; returns `schedule_error` if that failed (settings still saved). |
+| `POST /announcements/sync_schedule` | Admin | `syncAnnouncementSchedule` | Points the AWS schedule at the saved send time ("Fix" on the page). |
+| `PUT /announcements/weeks/{YYYY-MM-DD}` | Admin | `putAnnouncementWeek` | Saturday only. Full replace of overrides (left out = default). 409 once sent. |
+| `POST /announcements/preview` | Admin | `postAnnouncementPreview` | `{saturday, overrides}` (unsaved) → `{subject, html (logo as data URI), text, recipient}`. |
+| `POST /announcements/send_test` | Admin | `postAnnouncementTest` | `{saturday, overrides, to?}` → `[Test]` email to `to` (else `test_recipient`). **Sends email.** |
+| `POST /announcements/send_now` | Admin | `postAnnouncementSendNow` | `{saturday, sent_by?, resend?}` → sends the saved week **to the whole group**. 409 if already sent and no `resend`. |
+| `POST /announcements/trigger` | Token header `X-Milal-Trigger-Token` | — (EventBridge) | No JWT, unthrottled. 403 bad token; 200 `{outcome}` for sent/already_sent/auto_send_off/too_late; **503** for failed/too_early so EventBridge retries (≤24h). |
+
 ## Cross-stack sync points
 
 Change these together or things silently break:
@@ -50,7 +63,8 @@ Change these together or things silently break:
 |---|---|---|
 | Service types | `VolunteerHours.SERVICE_TYPES` (+ migration) | `SERVICE_TYPES` in `utils/constants.tsx` |
 | Admin permission | `AUTH0_ADMIN_PERM` in `authz/permissions.py` | `AUTH0_ADMIN_PERM` in `utils/constants.tsx` (+ Auth0 dashboard) |
+| Announcement fields | `announcements/models.py`, `serializers.py` | `types/announcements.tsx` |
 | Model fields | `users/models.py`, `records/models.py`, serializers | `types/modelSchema.tsx`, local interfaces in components, `utils/formSchemas.tsx` |
 | Resource paths | router in `server/urls.py` | `UserTypes` enum + URLs in `serverFunctions.tsx` |
 
-_Last synced: c9e425f (2026-11-23)_
+_Last synced: a1da5a9 (2026-11-25)_

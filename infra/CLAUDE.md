@@ -19,7 +19,7 @@ costs: `docs/infrastructure.md`. One-off manual operations: `infra/runbook.md`.
 | Stack | Resources |
 |---|---|
 | `MilalImageRepo` | ECR repo `milal-app-server` (keeps last 10 images; retained if the stack is deleted), and App Runner's ECR access + instance roles |
-| `MilalApp` | App Runner service `milal-app-server` (1 vCPU / 2 GB, default autoscaling, auto-deploy from `:latest`), log retention (3 months), and the RDS security group (TCP 5432 from anywhere) |
+| `MilalApp` | App Runner service `milal-app-server` (1 vCPU / 2 GB, default autoscaling, auto-deploy from `:latest`), log retention (3 months), the RDS security group (TCP 5432 from anywhere), and the weekly announcement trigger (`lib/announcement-trigger.ts`: Scheduler → default bus rule → API destination → `/api/announcements/trigger`) |
 | `MilalEdge` | S3 client bucket (private, retained), CloudFront (`/api/*` → App Runner, `/*` → S3, 403 → `/index.html`), `milal-app.com` A-alias in the existing hosted zone |
 
 Dependencies: `MilalApp` uses the repo from `MilalImageRepo`; `MilalEdge` uses the App Runner domain from
@@ -34,7 +34,8 @@ address (used to test a new distribution before it takes over `milal-app.com`). 
 - RDS PostgreSQL `milal-app` (db.t3.micro, public, 7-day backups) — its security group is the CDK one,
   attached by CLI.
 - Route 53 hosted zone `milal-app.com` and the ACM certificate.
-- Secrets Manager `milal-app/DB_PASSWORD`, `milal-app/EMAIL_HOST_PASSWORD`, `milal-app/DJANGO_SECRET_KEY`
+- Secrets Manager `milal-app/DB_PASSWORD`, `milal-app/EMAIL_HOST_PASSWORD`, `milal-app/DJANGO_SECRET_KEY`,
+  `milal-app/ANNOUNCEMENT_TRIGGER_TOKEN`
   and SSM parameters `/milal-app/DB_ENDPOINT`, `/milal-app/DB_USER`, `/milal-app/DB_NAME`.
 - CDK bootstrap stack `CDKToolkit`.
 - External: Auth0, Gmail `saturdayagape@gmail.com`, Google Group `milalagape@googlegroups.com`.
@@ -69,4 +70,9 @@ invalidation). Both read their targets from the stack outputs. Deploy the server
 - The server image's build context is `server/`; `records/templates/volunteer_report_template.docx` is
   gitignored (`*.docx`), so builds from a fresh clone must copy it in or hour reports break. `server/.dockerignore` keeps
   `.env*`, `.envShell`, `credentials.json` and `*.sqlite3` out of images built from a working checkout.
+- The announcement schedule's time is owned by the app (Email page → `UpdateSchedule`), but CDK created it with
+  `ANNOUNCEMENT_SCHEDULE.expression`. A deploy that changes the schedule resource resets the time; the Email page
+  then shows "doesn't match" with a **Fix** button. Don't add the expression to anything that changes often.
+- EventBridge API destinations time out after 5 seconds. A slow send is retried; the server's row lock makes
+  the retry a no-op once the first send commits.
 - Secret ARNs in `lib/config.ts` include AWS's random suffix; recreating a secret changes its ARN.

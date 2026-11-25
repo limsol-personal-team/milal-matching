@@ -35,6 +35,7 @@ are proxied to Django on :8000.
 | `/ops/milal-friends` | `MilalFriendPage` | `UserCreate`, `UserUpdate` (view/edit/delete; volunteer-only sections hidden), `AttendanceCalendar` (daily/range views + "Export to Excel") |
 | `/ops/matching` | `MatchingPage` | `MatchBoard` ("Today", default tab — mobile volunteer-first board: polls `today_board` every 20s, bottom-sheet friend picker, per-pair remove + Undo, set up unlinked check-ins), `UserMatch` ("Classic", original two-list UI, kept as fallback). Last tab remembered in localStorage by name (`matchingPageTabName`). |
 | `/ops/volunteer-hours` | `HoursPage` | `HoursCreate` (bulk create), `Report` (email PDF reports) |
+| `/ops/email` | `EmailPage` | Weekly announcement: auto-send switch, upcoming 6 Saturdays + recent sends; `AnnouncementWeekDialog` (per-week overrides prefilled with defaults — only differences are saved; live server-rendered preview in a sandboxed iframe; Copy for Gmail swaps the logo to `/milal-email-logo.png`; Send test to me; Send now), `AnnouncementSettingsDialog` (template text, send day/time). Types in `types/announcements.tsx`. |
 | `/ops/checkin-qr` | `CheckinQRPage` | `SigninQRCode`, `SigninToken`, `CheckinHistory` |
 | `/ops/developer` | `DeveloperPage` | `ClearCache`, `ActiveFilterToggle`, `UpdateVolunteerActiveState` |
 | `/ops/contact` | `ContactPage` | — |
@@ -71,4 +72,4 @@ decoded access token (else → `/401`).
 - `REACT_APP_SERVER_URL` exists in env files but is unused — axios calls are relative `/api/...`.
 - Google OAuth client ID is hard-coded in `App.tsx` (legacy; Auth0 is the real auth).
 
-_Last synced: c9e425f (2026-11-23)_
+_Last synced: a1da5a9 (2026-11-25)_

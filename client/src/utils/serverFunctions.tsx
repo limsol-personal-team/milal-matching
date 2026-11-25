@@ -200,6 +200,71 @@ export const markEmailsGroupAdded = async (authToken: any, ids: string[]) => {
   return callExternalApi(config, authToken);
 }
 
+// Weekly announcement email (Email page)
+export const getAnnouncementOverview = async (authToken: any) => {
+  const config: AxiosRequestConfig = {
+    url: "/api/announcements/overview",
+    method: "GET"
+  }
+  return callExternalApi(config, authToken);
+}
+
+export const putAnnouncementSettings = async (authToken: any, data: any) => {
+  const config: AxiosRequestConfig = {
+    url: "/api/announcements/settings",
+    method: "PUT",
+    data
+  }
+  return callExternalApi(config, authToken);
+}
+
+export const syncAnnouncementSchedule = async (authToken: any) => {
+  const config: AxiosRequestConfig = {
+    url: "/api/announcements/sync_schedule",
+    method: "POST"
+  }
+  return callExternalApi(config, authToken);
+}
+
+// Overrides left out (or null) use the template defaults
+export const putAnnouncementWeek = async (authToken: any, saturday: string, overrides: any) => {
+  const config: AxiosRequestConfig = {
+    url: `/api/announcements/weeks/${saturday}`,
+    method: "PUT",
+    data: overrides
+  }
+  return callExternalApi(config, authToken);
+}
+
+// Renders unsaved overrides: returns { subject, html, text, recipient }
+export const postAnnouncementPreview = async (authToken: any, saturday: string, overrides: any) => {
+  const config: AxiosRequestConfig = {
+    url: "/api/announcements/preview",
+    method: "POST",
+    data: { saturday, overrides }
+  }
+  return callExternalApi(config, authToken);
+}
+
+export const postAnnouncementTest = async (authToken: any, saturday: string, overrides: any, to?: string) => {
+  const config: AxiosRequestConfig = {
+    url: "/api/announcements/send_test",
+    method: "POST",
+    data: { saturday, overrides, to }
+  }
+  return callExternalApi(config, authToken);
+}
+
+// Sends the saved week to the whole group now
+export const postAnnouncementSendNow = async (authToken: any, saturday: string, sentBy?: string, resend = false) => {
+  const config: AxiosRequestConfig = {
+    url: "/api/announcements/send_now",
+    method: "POST",
+    data: { saturday, sent_by: sentBy, resend }
+  }
+  return callExternalApi(config, authToken);
+}
+
 export const postEmailAccount = async (authToken: any, data: any) => {
   const config: AxiosRequestConfig = {
     url: "/api/email_accounts",

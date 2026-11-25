@@ -17,6 +17,7 @@ import UnauthorizedPage from "../pages/UnauthorizedPage";
 import MilalFriendPage from "../pages/MilalFriendPage";
 import DeveloperPage from "../pages/DeveloperPage";
 import ContactPage from "../pages/ContactPage";
+import EmailPage from "../pages/EmailPage";
 
 // ----------------------------------------------------------------------
 
@@ -43,6 +44,7 @@ export default function Router() {
         { path: "/ops/milal-friends", element: <MilalFriendPage /> },
         { path: "/ops/matching", element: <MatchingPage /> },
         { path: "/ops/volunteer-hours", element: <HoursPage /> },
+        { path: "/ops/email", element: <EmailPage /> },
         { path: "/ops/checkin-qr", element: <CheckInQRPage /> },
         { path: "/ops/developer", element: <DeveloperPage /> },
         { path: "/ops/contact", element: <ContactPage /> }

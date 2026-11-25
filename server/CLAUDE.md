@@ -12,6 +12,7 @@ Run commands from `server/` with the root venv active (`source ../venv/bin/activ
 | `common/models.py` | `BaseModel` (abstract): UUID `id`, `created_at`, `last_updated`. All models inherit it. |
 | `users/` | `Volunteer`, `MilalFriend`, `EmailAccount` models, viewsets, serializers; `utils.py` = bonus-hours math. |
 | `records/` | `MilalMatching`, `VolunteerHours` models/viewsets; `utils.py` = DOCX/PDF report generation; `templates/` = email bodies + `volunteer_report_template.docx`. |
+| `announcements/` | Weekly announcement email (Email page): `AnnouncementSettings` singleton + `WeeklyAnnouncement`; `emails.py` renders (template `templates/announcements/weekly_email.html`, logo `assets/`), `sending.py` sends/trigger logic, `schedule.py` moves the EventBridge schedule (boto3). |
 | `milalauth/` | No models. `AuthViewSet` (QR check-in token + public sign-in), `CacheViewSet`, `PingView`. |
 | `authz/` | `HasAdminPermission` (Auth0 `admin` permission claim), `Auth0Token`. |
 | `utils/` | `cache_serializer_field` decorator, `NoThrottle`, Google Sheets client (legacy, unused by views). |
@@ -27,6 +28,8 @@ EmailAccount (email, display_name, group_added_at)  ← created automatically at
 VolunteerHours (service_type, service_date [datetime], hours [float], description)
 MilalMatching (match_date [date, auto_now_add], volunteer FK nullable, milal_friend FK)
 MilalFriend (first_name, last_name, dob, description, active)
+AnnouncementSettings (pk=1: auto_send, send_weekday/time, recipient, template text + weekly defaults)
+WeeklyAnnouncement (saturday unique, overrides [null = default], sent_at/sent_by/last_error)
 ```
 
 - `VolunteerHours.SERVICE_TYPES`: `saturday_agape` (4.5 hrs default), `orientation`, `backfill`, `other`.
@@ -41,6 +44,7 @@ MilalFriend (first_name, last_name, dob, description, active)
 - JWTs from Auth0 (RS256, JWKS) via `rest_framework_simplejwt` `JWTTokenUserAuthentication`. No Django users.
 - `Volunteer`, `MilalFriend`, `EmailAccount` viewsets → `HasAdminPermission`.
 - `MilalMatching`, `VolunteerHours`, `auth/sign_in_token`, `cache/*` → `IsAuthenticated` only.
+- `announcements/*` → `HasAdminPermission`, except `announcements/trigger`: shared token header, no JWT, no throttle.
 - Public (no auth): `auth/sign_in_check`, `auth/sign_in_record`, `/ping`. Anon throttle = **10/min per IP**.
 
 ## Key behaviors
@@ -56,6 +60,11 @@ MilalFriend (first_name, last_name, dob, description, active)
 - **Milal email group**: a consumer Google Group (no API), so members are added by hand. `group_added_at` null +
   linked = "to add" list on Volunteers → Emails; `POST email_accounts/mark_group_added {ids}` records it. Migration
   0004 marked every email linked at deploy time as already added.
+- **Weekly announcement**: `send_now`, `send_test` and the EventBridge `trigger` **send real email** (the group is
+  ~200 people). Auto-send is off by default. Trigger logic in `sending.run_trigger`: off → 200; before send time →
+  503 (retry); after Saturday noon → 200 skip; send failure → 503 + one alert email. `send_week` locks the row
+  so overlapping retries send once. Test locally under
+  `override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')`.
 - **Deleting emails**: `EmailAccountViewSet.destroy` refuses linked emails and deletes an unlinked email's
   volunteer-less hours with it — otherwise they'd be orphaned (no volunteer, no email) since the FK is SET_NULL.
 - **Reports** (`volunteer_hours/send_volunteer_report`): per volunteer → DOCX from template → PDF via LibreOffice
@@ -85,7 +94,10 @@ MilalFriend (first_name, last_name, dob, description, active)
 - `VolunteerSerializer` (full) is expensive: per-object hours aggregates + recommendations. Use the
   `list_lightweight` actions for dropdowns/lists.
 - Several views import inside functions to avoid circular imports (`users` ↔ `records` serializers).
+- Announcement overrides: `null` = use the default, `""` = deliberately blank (e.g. no notice this week).
+- The EventBridge schedule is CDK-created but its time is moved by the app; a later `cdk deploy` that changes
+  the schedule resource resets it to the CDK default. The Email page shows "doesn't match" → **Fix**.
 - `DEBUG` off ⇒ browsable API disabled (JSON renderer only).
 - Prod container runs `migrate` then `redis-server` then `gunicorn` (see `Dockerfile`) — migrations auto-apply on deploy.
 
-_Last synced: c9e425f (2026-11-23)_
+_Last synced: a1da5a9 (2026-11-25)_

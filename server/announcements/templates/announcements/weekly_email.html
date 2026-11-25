@@ -1,0 +1,42 @@
+{% comment %}
+Weekly announcement email. Fonts and greens copied from the hand-written Gmail version; Gmail strips <style>,
+so everything is inline. `logo_src` is "cid:milal-logo" when sent, a data URI in previews, a URL when copied.
+{% endcomment %}
+<div style="font-family:tahoma,sans-serif;font-size:13px;color:#000">
+  <div><img src="{{ logo_src }}" alt="Milal" width="145" height="145"></div>
+  <div style="font-size:32px;font-weight:bold;color:#6aa84f">Milal Weekly Announcements</div>
+
+  {% if no_milal %}
+  <div style="font-size:32px;font-weight:bold;color:#cc0000">NO MILAL THIS SATURDAY</div>
+  <div style="font-weight:bold;margin-top:4px">{{ saturday_label }}</div>
+  {% if no_milal_message %}<div style="font-size:18px;margin-top:16px">{{ no_milal_message|linebreaksbr }}</div>{% endif %}
+  {% else %}
+  <div style="font-size:32px;font-weight:bold;color:#38761d">THIS WEEK'S ACTIVITIES</div>
+  <div style="font-size:18px;font-weight:bold;color:#93c47d">{{ class_name }}</div>
+  <div style="font-weight:bold">{{ saturday_label }} @ {{ start_time }}{% if location %} | {{ location }}{% endif %}</div>
+  {% if notice %}<div style="font-size:18px;margin-top:36px">{{ notice|linebreaksbr }}</div>{% endif %}
+  {% if closing %}<div style="font-size:18px;margin-top:16px">{{ closing|linebreaksbr }}</div>{% endif %}
+
+  {% if ground_rules %}
+  <div style="margin-top:40px;font-size:16px;font-weight:bold;color:#b6d7a8">Ground Rules</div>
+  <ul style="margin-top:12px">
+    {% for rule in ground_rules %}<li style="margin-left:15px;font-weight:bold;font-family:Arial,Helvetica,sans-serif;font-size:12.8px">{{ rule }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% endif %}
+
+  {% if contacts %}
+  <div style="margin-top:28px;font-size:18px;font-weight:bold;color:#93c47d">Questions, comments, concerns?</div>
+  <div style="font-size:16px;font-weight:bold">Don't hesitate to contact any of us:</div>
+  {% for contact in contacts %}
+  <div style="font-size:16px"><b>{{ contact.name }}</b>{% if contact.phone %}: @ <a href="tel:{{ contact.tel }}">{{ contact.phone }}</a>{% endif %}</div>
+  {% endfor %}
+  {% endif %}
+
+  <div style="margin-top:16px;font-size:12.8px;font-style:italic">
+    {% if verse %}{{ verse }}<br><br>{% endif %}
+    If you'd like to be removed from the emailing list, send an email to
+    <a href="mailto:{{ unsubscribe }}">{{ unsubscribe }}</a>. You can send the request with no subject or body text.
+  </div>
+  <div style="margin-top:16px;font-size:16px">In Christ,<br>Milal Staff ;)</div>
+</div>

@@ -10,6 +10,7 @@ Region is `us-east-1` throughout.
 | `milal-app/DB_PASSWORD` | Secrets Manager | `DB_PASSWORD` |
 | `milal-app/EMAIL_HOST_PASSWORD` | Secrets Manager | `EMAIL_HOST_PASSWORD` (Gmail app password for `saturdayagape@gmail.com`) |
 | `milal-app/DJANGO_SECRET_KEY` | Secrets Manager | `DJANGO_SECRET_KEY` |
+| `milal-app/ANNOUNCEMENT_TRIGGER_TOKEN` | Secrets Manager | `ANNOUNCEMENT_TRIGGER_TOKEN`, and the EventBridge connection's API-key header. Random; rotating it means a value change + redeploying both the server and `MilalApp` (the connection copies it at deploy) |
 | `/milal-app/DB_ENDPOINT`, `/milal-app/DB_USER`, `/milal-app/DB_NAME` | SSM Parameter Store (String) | same-named env vars |
 
 Change a value (never paste it into a command line others can see; this reads it from stdin):

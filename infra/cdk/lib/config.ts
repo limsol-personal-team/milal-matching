@@ -26,6 +26,7 @@ export const SERVER_ENV: Record<string, string> = {
   AUTH0_AUDIENCE: `https://${DOMAIN_NAME}`,
   EMAIL_HOST_USER: 'saturdayagape@gmail.com',
   DEFAULT_FROM_EMAIL: 'saturdayagape@gmail.com',
+  ANNOUNCEMENT_SCHEDULE_NAME: 'milal-weekly-announcement',
 };
 
 // Secrets Manager secrets (full ARNs include the random suffix AWS added at creation)
@@ -33,6 +34,16 @@ export const SERVER_SECRETS: Record<string, string> = {
   DB_PASSWORD: `arn:aws:secretsmanager:${REGION}:${ACCOUNT}:secret:milal-app/DB_PASSWORD-KpBYPN`,
   EMAIL_HOST_PASSWORD: `arn:aws:secretsmanager:${REGION}:${ACCOUNT}:secret:milal-app/EMAIL_HOST_PASSWORD-1QrvBu`,
   DJANGO_SECRET_KEY: `arn:aws:secretsmanager:${REGION}:${ACCOUNT}:secret:milal-app/DJANGO_SECRET_KEY-Z2oukU`,
+  // Also given to the EventBridge connection, which sends it as the X-Milal-Trigger-Token header
+  ANNOUNCEMENT_TRIGGER_TOKEN: `arn:aws:secretsmanager:${REGION}:${ACCOUNT}:secret:milal-app/ANNOUNCEMENT_TRIGGER_TOKEN-PviSV3`,
+};
+
+// Weekly announcement email: the schedule's starting point. The Email page moves it (server calls
+// UpdateSchedule), and the server only sends once it's past the app's send time, so this is just the default.
+export const ANNOUNCEMENT_SCHEDULE = {
+  name: SERVER_ENV.ANNOUNCEMENT_SCHEDULE_NAME,
+  expression: 'cron(0 10 ? * THU *)',
+  timezone: 'America/New_York',
 };
 
 // SSM Parameter Store strings (free); kept out of the repo since it may be public

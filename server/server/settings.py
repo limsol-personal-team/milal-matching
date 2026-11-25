@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "users.apps.UsersConfig",
     "records.apps.RecordsConfig",
     "milalauth.apps.MilalAuthConfig",
+    "announcements.apps.AnnouncementsConfig",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",

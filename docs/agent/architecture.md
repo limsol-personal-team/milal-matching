@@ -54,6 +54,19 @@ explicitly labeled groups so the perspective never silently flips:
 `checked_in_today=true`), posts `records/match` / `records/unmatch` for today, and shows `recommended_match`
 history from `records/with_recommendations`.
 
+## Weekly announcement (Email page)
+
+`/ops/email` edits the Thursday email to the Google Group. `AnnouncementSettings` (one row) holds the fixed text,
+defaults and send day/time; `WeeklyAnnouncement` holds one Saturday's overrides + sent log. Preview, test and
+real sends share `announcements/emails.py` (HTML + text, logo inline as `cid:milal-logo`, sent via the same Gmail
+SMTP account as hour reports).
+
+Auto-send (off by default): EventBridge Scheduler (`milal-weekly-announcement`, America/New_York) → default
+event bus → rule → API destination → `POST /api/announcements/trigger` straight to the App Runner URL with the
+token header. The server sends only if auto-send is on, it's past the app's send time, and that Saturday isn't
+sent yet (row lock → at most once even when retries overlap). Errors answer 503 so the rule target retries for
+up to 24h; the first failure emails `test_recipient`. Changing the send time in the app calls `UpdateSchedule`.
+
 ## Hour reports
 
 `/ops/volunteer-hours` → Report tab → `send_volunteer_report` → DOCX template fill → LibreOffice PDF → SMTP
@@ -65,7 +78,7 @@ to each linked email; bonus-aware templates in `server/records/templates/`. Batc
 | Where | Config |
 |---|---|
 | Local server | `server/.env` (used by `start_*.sh` and Docker `--env-file`), `server/.envShell` (exports for shell use). `PROD_ENV=false` → SQLite `server/db.sqlite3`. |
-| Prod server | Defined in `infra/cdk/lib/config.ts`: plain env vars in code; `DB_PASSWORD`, `EMAIL_HOST_PASSWORD`, `DJANGO_SECRET_KEY` from Secrets Manager (`milal-app/*`); `DB_ENDPOINT`, `DB_USER`, `DB_NAME` from SSM (`/milal-app/*`). |
+| Prod server | Defined in `infra/cdk/lib/config.ts`: plain env vars in code; `DB_PASSWORD`, `EMAIL_HOST_PASSWORD`, `DJANGO_SECRET_KEY`, `ANNOUNCEMENT_TRIGGER_TOKEN` from Secrets Manager (`milal-app/*`); `DB_ENDPOINT`, `DB_USER`, `DB_NAME` from SSM (`/milal-app/*`). |
 | Client | `client/src/.env.development.local`, `.env.production.local` (`REACT_APP_AUTH0_DOMAIN/CLIENT_ID/AUDIENCE/CALLBACK_URL`). |
 | Redis | Hard-coded `localhost:6379` (cache db 1, celery db 0). |
 

@@ -30,7 +30,8 @@ The venv lives at the **repo root** (`venv/`), not `server/venv`. The React dev 
 - `PROD_ENV=true` switches Django to the **production Postgres DB** (`server/server/settings.py`, bottom).
   Never set it unless the user explicitly asks for a prod query/operation. Prefer read-only queries; confirm
   before any write, delete, migration, or email-sending command against prod.
-- Management commands like `send_milal_camp_report` and the `send_volunteer_report` endpoint **send real email**.
+- Management commands like `send_milal_camp_report`, the `send_volunteer_report` endpoint, and the announcement
+  `send_now` / `send_test` / `trigger` endpoints **send real email** (`send_now` goes to the whole Google Group).
   Use `--dry-run` where available and confirm recipients first.
 - Never commit `.env*`, `.envShell`, `utils/credentials.json`, or `*.sqlite3`.
 - Deploys (`deploy_scripts/*.js`; server → App Runner auto-deploys from ECR, client → S3 + CloudFront) are

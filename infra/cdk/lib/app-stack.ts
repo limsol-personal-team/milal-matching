@@ -5,6 +5,7 @@ import * as ecr from 'aws-cdk-lib/aws-ecr';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
+import { AnnouncementTrigger } from './announcement-trigger';
 import {
   APP_RUNNER_SERVICE_NAME, DB_PORT, DB_VPC_ID, SERVER_ENV, SERVER_PARAMETERS, SERVER_SECRETS,
 } from './config';
@@ -77,6 +78,11 @@ export class AppStack extends Stack {
     dbSecurityGroup.addIngressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(DB_PORT), 'Postgres');
 
     this.serviceDomain = service.attrServiceUrl;
+
+    new AnnouncementTrigger(this, 'AnnouncementTrigger', {
+      serviceDomain: service.attrServiceUrl,
+      instanceRole: props.instanceRole,
+    });
 
     new CfnOutput(this, 'ServiceUrl', { value: `https://${service.attrServiceUrl}` });
     new CfnOutput(this, 'ServiceArn', { value: service.attrServiceArn });

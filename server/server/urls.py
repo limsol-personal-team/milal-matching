@@ -8,6 +8,7 @@ from rest_framework import routers
 from users import views as user_views
 from records import views as records_views
 from milalauth import views as auth_views
+from announcements import views as announcement_views
 
 router = routers.DefaultRouter(trailing_slash=False)
 router.register(r"email_accounts", user_views.EmailAccountViewSet)
@@ -17,6 +18,7 @@ router.register(r"records", records_views.MilalMatchingViewSet)
 router.register(r"volunteer_hours", records_views.VolunteerHoursViewSet)
 router.register(r"auth", auth_views.AuthViewSet, basename="auth")
 router.register(r"cache", auth_views.CacheViewSet, basename="cache")
+router.register(r"announcements", announcement_views.AnnouncementViewSet, basename="announcements")
 
 # Wire up our API using automatic URL routing.
 # Additionally, we include login URLs for the browsable API.
