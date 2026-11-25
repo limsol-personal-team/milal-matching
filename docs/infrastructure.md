@@ -105,19 +105,15 @@ flowchart LR
 
 Both deploy scripts read their targets from the CDK stack outputs.
 
-## Old resources (pre-migration, still present, pending deletion)
+## Removed in the migration
 
-Kept so the cutover can be rolled back; delete once the new setup has been confirmed in real use. Commands
-are in `infra/runbook.md`.
+Deleted 2026-11-25 after the cutover was confirmed: the old App Runner service `MilalAppServer`, CloudFront
+`E3N5MYFVJ0YF81`, ECR `milal-app`, S3 `milal-react-app`, the all-ports security group `sg-09281ce1864e48e00`,
+and the ECS leftovers (task definition, log group, failed certificate). A manual RDS snapshot
+`milal-app-pre-0004-20261125` was taken before migration 0004.
 
-| Resource | State |
-|---|---|
-| App Runner `MilalAppServer` (`2yypjvydpv…`) | Still running (~$10–15/month) but receives no traffic |
-| CloudFront `E3N5MYFVJ0YF81` (`d3nh3fpzhobi8p…`) | Alias removed; still serves its default domain |
-| ECR `milal-app` (54 images, ~19 GB), S3 `milal-react-app` | Unused |
-| Security group `RDS` `sg-09281ce1864e48e00` (all ports open) | Detached from RDS |
-| IAM role `AppRunnerECRAccessRole` | Used only by the old service |
-| ECS leftovers: task definition `milal-app-fargate-task`, log group `/ecs/milal-app-fargate-task` (~870 MB), failed ACM cert for `MilalAppLoadBalancer-…` | Unused |
+**Kept on purpose:** IAM role `service-role/AppRunnerECRAccessRole` is also used by Thankful Wall's App Runner
+service. Don't delete it.
 
 ## Known issues and follow-ups
 
@@ -131,7 +127,7 @@ are in `infra/runbook.md`.
 
 ## Rough monthly cost (list prices, approximate — check the AWS bill)
 
-| Item | After old resources are deleted |
+| Item | Monthly |
 |---|---|
 | App Runner (1 instance × 2 GB provisioned, plus vCPU while serving) | ~$10–15 |
 | RDS db.t3.micro + 20 GB + public IPv4 | ~$18 |
@@ -139,4 +135,3 @@ are in `infra/runbook.md`.
 | ECR (≤10 images), Route 53 zone, CloudFront, S3, logs, CDK bootstrap | ~$2 |
 | **Total** | **~$31–36** |
 
-Until the old App Runner service is deleted it adds another ~$10–15.

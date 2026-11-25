@@ -110,10 +110,9 @@ async function main() {
     );
   }
 
-  // Get the S3 website URL
-  const websiteUrl = `http://${bucketName}.s3-website-${awsRegion}.amazonaws.com`;
+  // The bucket is private (CloudFront reads it via OAC), so the site is only served through CloudFront
   console.log(`${colors.green}✅ Deployment complete!${colors.reset}`);
-  console.log(`${colors.green}🌐 Your website is available at: ${websiteUrl}${colors.reset}`);
+  console.log(`${colors.green}🌐 Live at https://milal-app.com once the invalidation finishes (~1 min)${colors.reset}`);
 }
 
 // Run the main function

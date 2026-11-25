@@ -39,21 +39,17 @@ Done at ~01:15–01:20 ET (about 4 minutes of downtime): the old CloudFront `E3N
 switched to the CDK security group `sg-070033102b72870d5`. Verified: pages, deep links, API auth, POSTs,
 Authorization forwarding, server startup DB connection, and a read-only prod query over 5432.
 
-**Rollback** (only while the old resources still exist):
-1. `cd infra/cdk && npx cdk deploy MilalEdge -c attachDomain=false` (frees the alias, removes the A record).
-2. Re-add `milal-app.com` + ACM cert `11bcabe7-…` (TLSv1.2_2021, sni-only) to `E3N5MYFVJ0YF81`.
-3. Recreate the A alias `milal-app.com` → `d3nh3fpzhobi8p.cloudfront.net` (hosted zone `Z2FDTNDATAQYW2`).
-4. If the database firewall is the problem, re-attach `sg-09281ce1864e48e00` to RDS.
+The old resources were deleted on 2026-11-25, so the old setup can no longer be restored. To recover from a
+broken stack, fix the CDK code and redeploy; the database, zone and certificate are outside CDK and unaffected.
 
-## Old resources to delete after the cutover is confirmed
+**Don't delete** IAM role `service-role/AppRunnerECRAccessRole`: Thankful Wall's App Runner service uses it.
 
-| Resource | Delete with |
-|---|---|
-| CloudFront `E3N5MYFVJ0YF81` | disable, wait until deployed, then `aws cloudfront delete-distribution` |
-| App Runner `MilalAppServer` | `aws apprunner delete-service` |
-| ECR `milal-app` (54 images, ~19 GB) | `aws ecr delete-repository --repository-name milal-app --force` |
-| S3 `milal-react-app` | `aws s3 rb s3://milal-react-app --force` |
-| Security group `RDS` `sg-09281ce1864e48e00` | `aws ec2 delete-security-group` (once detached from RDS) |
-| IAM role `AppRunnerECRAccessRole` | detach policies, `aws iam delete-role` |
-| Old ECS leftovers: task definition `milal-app-fargate-task`, log group `/ecs/milal-app-fargate-task`, failed ACM cert for `MilalAppLoadBalancer-…` | deregister / delete |
-| Old App Runner log groups `/aws/apprunner/MilalAppServer/*` | `aws logs delete-log-group` |
+## Database snapshots
+
+Manual snapshot before a risky migration (kept until deleted; free within the DB's backup allowance):
+
+```bash
+aws rds create-db-snapshot --db-instance-identifier milal-app --db-snapshot-identifier milal-app-pre-<change>-<yyyymmdd>
+```
+
+Existing: `milal-app-pre-0004-20261125`.
