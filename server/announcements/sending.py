@@ -92,6 +92,9 @@ def run_trigger(now=None):
         # The schedule fired early (e.g. it drifted from the app's send time): retry until it's time
         return TriggerResult("too_early", retry=True, detail=send_at.isoformat())
 
+    if WeeklyAnnouncement.objects.filter(saturday=saturday, skipped_at__isnull=False).exists():
+        return TriggerResult("skipped", detail=str(saturday))
+
     try:
         week, sent = send_week(saturday, sent_by="auto")
     except Exception as error:

@@ -92,6 +92,9 @@ export default function MatchBoard() {
 
   const [sheetTarget, setSheetTarget] = useState<SheetTarget | null>(null);
   const [search, setSearch] = useState('');
+  // Full height once searching: phone keyboards cover the bottom of the screen, and a sheet that shrank to fit
+  // fewer results would slide its search box down behind the keyboard
+  const [sheetExpanded, setSheetExpanded] = useState(false);
   const [showOtherFriends, setShowOtherFriends] = useState(false);
   const [showAllPaired, setShowAllPaired] = useState(false);
 
@@ -207,6 +210,7 @@ export default function MatchBoard() {
 
   const openSheet = (target: SheetTarget) => {
     setSearch('');
+    setSheetExpanded(false);
     setShowOtherFriends(false);
     setSheetTarget(target);
   };
@@ -443,6 +447,7 @@ export default function MatchBoard() {
             fullWidth
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            onFocus={() => setSheetExpanded(true)}
             inputProps={NO_AUTOCORRECT_INPUT_PROPS}
             InputProps={{
               startAdornment: (
@@ -624,7 +629,14 @@ export default function MatchBoard() {
         onClose={() => setSheetTarget(null)}
         // OpsDashboard's theme paints every Drawer navy for the sidebar; reset the sheet to a normal surface
         PaperProps={{
-          sx: { maxHeight: '85vh', borderTopLeftRadius: 16, borderTopRightRadius: 16, bgcolor: 'background.paper', color: 'text.primary' },
+          sx: {
+            maxHeight: '85vh',
+            ...(sheetExpanded && { height: '85vh' }),
+            borderTopLeftRadius: 16,
+            borderTopRightRadius: 16,
+            bgcolor: 'background.paper',
+            color: 'text.primary',
+          },
         }}
       >
         {renderSheet()}

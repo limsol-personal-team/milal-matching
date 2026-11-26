@@ -20,12 +20,14 @@ const STATUS_CHIP: Record<WeekStatus, { label: string; color: 'default' | 'prima
   standard: { label: 'Standard', color: 'default' },
   custom: { label: 'Changed', color: 'primary' },
   no_milal: { label: 'No Milal', color: 'warning' },
+  skipped: { label: 'Skipped', color: 'default' },
   sent: { label: 'Sent', color: 'success' },
   failed: { label: 'Failed', color: 'error' },
 };
 
 const weekSummary = (week: AnnouncementWeek) => {
   if (week.sent_at) return `Sent ${formatEasternDateTime(week.sent_at)}${week.sent_by ? ` · ${week.sent_by}` : ''}`;
+  if (week.skipped_at) return `Won't auto-send · skipped by ${week.skipped_by || 'admin'}`;
   if (week.status === 'failed') return `Failed ${formatEasternDateTime(week.last_attempt_at!)}`;
   if (week.no_milal) return week.no_milal_message || 'Cancellation email';
   return week.notice ?? `Sends ${formatEasternDateTime(week.send_at)}`;
@@ -65,7 +67,7 @@ export default function EmailPage() {
   if (!overview) return <Typography color="text.secondary">Loading…</Typography>;
 
   const { settings, schedule, weeks, recent } = overview;
-  const nextWeek = weeks.find((week) => !week.sent_at);
+  const nextWeek = weeks.find((week) => !week.sent_at && !week.skipped_at);
 
   const toggleAutoSend = async () => {
     const turningOn = !settings.auto_send;
@@ -96,7 +98,12 @@ export default function EmailPage() {
   const weekRow = (week: AnnouncementWeek) => {
     const chip = STATUS_CHIP[week.status];
     return (
-      <ListItemButton key={week.saturday} onClick={() => setEditing(week)} divider sx={{ minHeight: 56 }}>
+      <ListItemButton
+        key={week.saturday}
+        onClick={() => setEditing(week)}
+        divider
+        sx={{ minHeight: 56, opacity: week.skipped_at ? 0.6 : 1 }}
+      >
         <ListItemText
           primary={
             <Stack direction="row" spacing={1} alignItems="center">

@@ -24,6 +24,8 @@ class WeeklyAnnouncementSerializer(serializers.ModelSerializer):
         model = WeeklyAnnouncement
         fields = WeeklyAnnouncement.OVERRIDE_FIELDS + [
             "saturday",
+            "skipped_at",
+            "skipped_by",
             "sent_at",
             "sent_by",
             "last_attempt_at",

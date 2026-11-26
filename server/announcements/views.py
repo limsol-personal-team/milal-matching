@@ -3,6 +3,7 @@ import logging
 import os
 from datetime import date, timedelta
 
+from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
@@ -39,6 +40,8 @@ def _week_status(week):
         return "standard"
     if week.sent_at:
         return "sent"
+    if week.skipped_at:
+        return "skipped"
     if week.last_error:
         return "failed"
     if week.no_milal:
@@ -141,6 +144,21 @@ class AnnouncementViewSet(viewsets.ViewSet):
         for field in WeeklyAnnouncement.OVERRIDE_FIELDS:
             setattr(week, field, serializer.validated_data.get(field, False if field == "no_milal" else None))
         week.save()
+        return Response(_week_payload(AnnouncementSettings.load(), saturday, week))
+
+    @action(detail=False, methods=["post"])
+    def skip(self, request):
+        """{saturday, skip}: skip = auto-send leaves the week alone; false undoes it. Send now still works"""
+        saturday = _parse_saturday(request.data.get("saturday"))
+        if saturday is None:
+            return Response({"error": "saturday (a Saturday, YYYY-MM-DD) is required"}, status=400)
+        week, _ = WeeklyAnnouncement.objects.get_or_create(saturday=saturday)
+        if week.sent_at:
+            return Response({"error": "Already sent"}, status=status.HTTP_409_CONFLICT)
+        skip = bool(request.data.get("skip", True))
+        week.skipped_at = timezone.now() if skip else None
+        week.skipped_by = _actor(request) if skip else ""
+        week.save(update_fields=["skipped_at", "skipped_by", "last_updated"])
         return Response(_week_payload(AnnouncementSettings.load(), saturday, week))
 
     @action(detail=False, methods=["post"])

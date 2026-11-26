@@ -8,7 +8,7 @@ import {
   AnnouncementPreview, AnnouncementSettings, AnnouncementWeek, formatEasternDateTime, formatSaturday, WeekOverrides,
 } from '../types/announcements';
 import {
-  postAnnouncementPreview, postAnnouncementSendNow, postAnnouncementTest, putAnnouncementWeek,
+  postAnnouncementPreview, postAnnouncementSendNow, postAnnouncementSkip, postAnnouncementTest, putAnnouncementWeek,
 } from '../utils/serverFunctions';
 
 type EditableField = 'start_time' | 'location' | 'notice' | 'closing' | 'no_milal_message';
@@ -65,6 +65,7 @@ export default function AnnouncementWeekDialog({ week, settings, onClose, onChan
   const [busy, setBusy] = useState<string | null>(null);
 
   const sent = !!week?.sent_at;
+  const skipped = !!week?.skipped_at;
   const dirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(savedForm), [form, savedForm]);
 
   useEffect(() => {
@@ -155,6 +156,18 @@ export default function AnnouncementWeekDialog({ week, settings, onClose, onChan
     onClose();
   };
 
+  const handleSkip = async () => {
+    setBusy('skip');
+    const authToken = await getAccessTokenSilently();
+    const res = await postAnnouncementSkip(authToken, week.saturday, !skipped, user?.email);
+    setBusy(null);
+    if (res.error) {
+      onError("Couldn't change this week. Try again.");
+      return;
+    }
+    onChanged(skipped ? `${formatSaturday(week.saturday)} will auto-send again` : `Skipped ${formatSaturday(week.saturday)}`);
+  };
+
   const handleClose = () => {
     if (dirty && !sent && !window.confirm('Discard your changes?')) return;
     onClose();
@@ -181,13 +194,20 @@ export default function AnnouncementWeekDialog({ week, settings, onClose, onChan
         <Typography variant="body2" color="text.secondary">
           {sent
             ? `Sent ${formatEasternDateTime(week.sent_at!)}${week.sent_by ? ` by ${week.sent_by}` : ''}`
-            : `${settings.auto_send ? 'Sends' : 'Would send'} ${formatEasternDateTime(week.send_at)}`}
+            : skipped
+              ? `Skipped by ${week.skipped_by || 'admin'}: won't auto-send`
+              : `${settings.auto_send ? 'Sends' : 'Would send'} ${formatEasternDateTime(week.send_at)}`}
         </Typography>
       </DialogTitle>
       <DialogContent>
         <Stack spacing={1.5} sx={{ pt: 1 }}>
           {week.last_error && !sent && (
             <Alert severity="error">Last attempt failed: {week.last_error}</Alert>
+          )}
+          {skipped && !sent && (
+            <Alert severity="info">
+              Skipped: auto-send leaves this week alone (use this when you send it yourself from Gmail). Send now still works.
+            </Alert>
           )}
           <FormControlLabel
             control={<Switch checked={form.no_milal} onChange={set('no_milal')} disabled={sent} />}
@@ -220,6 +240,11 @@ export default function AnnouncementWeekDialog({ week, settings, onClose, onChan
       <DialogActions sx={{ flexWrap: 'wrap', gap: 1, px: 3, pb: 2 }}>
         <Button onClick={handleCopy} disabled={!preview}>Copy for Gmail</Button>
         <Button onClick={handleTest} disabled={!!busy}>{busy === 'test' ? 'Sending…' : 'Send test to me'}</Button>
+        {!sent && (
+          <Button onClick={handleSkip} disabled={!!busy}>
+            {busy === 'skip' ? 'Saving…' : skipped ? 'Undo skip' : 'Skip this week'}
+          </Button>
+        )}
         <Box sx={{ flexGrow: 1 }} />
         <Button color="warning" onClick={handleSendNow} disabled={!!busy}>
           {busy === 'send' ? 'Sending…' : sent ? 'Send again' : 'Send now'}

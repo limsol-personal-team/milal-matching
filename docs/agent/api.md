@@ -46,14 +46,15 @@ Auth0 JWT, **Public** = none (anon throttled 10/min/IP). Client helpers live in
 
 | Method & path | Auth | Client helper | Notes |
 |---|---|---|---|
-| `GET /announcements/overview` | Admin | `getAnnouncementOverview` | `{settings, schedule: {configured, expression, in_sync, error}, weeks: [next 6 Saturdays], recent: [last 4 attempted]}`. Each week: overrides + `send_at`, `status` (standard/custom/no_milal/sent/failed), sent log. |
+| `GET /announcements/overview` | Admin | `getAnnouncementOverview` | `{settings, schedule: {configured, expression, in_sync, error}, weeks: [next 6 Saturdays], recent: [last 4 attempted]}`. Each week: overrides + `send_at`, `status` (standard/custom/no_milal/skipped/sent/failed), skip + sent log. |
 | `PUT /announcements/settings` | Admin | `putAnnouncementSettings` | Partial. A send day/time change also moves the AWS schedule; returns `schedule_error` if that failed (settings still saved). |
 | `POST /announcements/sync_schedule` | Admin | `syncAnnouncementSchedule` | Points the AWS schedule at the saved send time ("Fix" on the page). |
 | `PUT /announcements/weeks/{YYYY-MM-DD}` | Admin | `putAnnouncementWeek` | Saturday only. Full replace of overrides (left out = default). 409 once sent. |
+| `POST /announcements/skip` | Admin | `postAnnouncementSkip` | `{saturday, skip, sent_by?}`: skip sets `skipped_at/by` so the trigger leaves that week alone (for weeks sent by hand); `skip: false` undoes. 409 once sent. Send now ignores it. |
 | `POST /announcements/preview` | Admin | `postAnnouncementPreview` | `{saturday, overrides}` (unsaved) → `{subject, html (logo as data URI), text, recipient}`. |
 | `POST /announcements/send_test` | Admin | `postAnnouncementTest` | `{saturday, overrides, to?}` → `[Test]` email to `to` (else `test_recipient`). **Sends email.** |
 | `POST /announcements/send_now` | Admin | `postAnnouncementSendNow` | `{saturday, sent_by?, resend?}` → sends the saved week **to the whole group**. 409 if already sent and no `resend`. |
-| `POST /announcements/trigger` | Token header `X-Milal-Trigger-Token` | — (EventBridge) | No JWT, unthrottled. 403 bad token; 200 `{outcome}` for sent/already_sent/auto_send_off/too_late; **503** for failed/too_early so EventBridge retries (≤24h). |
+| `POST /announcements/trigger` | Token header `X-Milal-Trigger-Token` | — (EventBridge) | No JWT, unthrottled. 403 bad token; 200 `{outcome}` for sent/already_sent/auto_send_off/skipped/too_late; **503** for failed/too_early so EventBridge retries (≤24h). |
 
 ## Cross-stack sync points
 
@@ -67,4 +68,4 @@ Change these together or things silently break:
 | Model fields | `users/models.py`, `records/models.py`, serializers | `types/modelSchema.tsx`, local interfaces in components, `utils/formSchemas.tsx` |
 | Resource paths | router in `server/urls.py` | `UserTypes` enum + URLs in `serverFunctions.tsx` |
 
-_Last synced: a1da5a9 (2026-11-25)_
+_Last synced: 0d1ae8e (2026-11-26)_

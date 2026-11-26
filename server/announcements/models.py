@@ -82,6 +82,10 @@ class WeeklyAnnouncement(BaseModel):
     notice = models.TextField(null=True, blank=True, help_text='"" hides the notice this week')
     closing = models.TextField(null=True, blank=True)
 
+    skipped_at = models.DateTimeField(
+        null=True, blank=True, help_text="Set = auto-send leaves this week alone (e.g. it was sent by hand from Gmail)"
+    )
+    skipped_by = models.CharField(max_length=60, blank=True, default="")
     sent_at = models.DateTimeField(null=True, blank=True)
     sent_by = models.CharField(max_length=60, blank=True, default="", help_text='"auto" or the admin who sent it')
     last_attempt_at = models.DateTimeField(null=True, blank=True)

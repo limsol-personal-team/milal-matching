@@ -29,7 +29,7 @@ VolunteerHours (service_type, service_date [datetime], hours [float], descriptio
 MilalMatching (match_date [date, auto_now_add], volunteer FK nullable, milal_friend FK)
 MilalFriend (first_name, last_name, dob, description, active)
 AnnouncementSettings (pk=1: auto_send, send_weekday/time, recipient, template text + weekly defaults)
-WeeklyAnnouncement (saturday unique, overrides [null = default], sent_at/sent_by/last_error)
+WeeklyAnnouncement (saturday unique, overrides [null = default], skipped_at/by, sent_at/sent_by/last_error)
 ```
 
 - `VolunteerHours.SERVICE_TYPES`: `saturday_agape` (4.5 hrs default), `orientation`, `backfill`, `other`.
@@ -61,7 +61,7 @@ WeeklyAnnouncement (saturday unique, overrides [null = default], sent_at/sent_by
   linked = "to add" list on Volunteers → Emails; `POST email_accounts/mark_group_added {ids}` records it. Migration
   0004 marked every email linked at deploy time as already added.
 - **Weekly announcement**: `send_now`, `send_test` and the EventBridge `trigger` **send real email** (the group is
-  ~200 people). Auto-send is off by default. Trigger logic in `sending.run_trigger`: off → 200; before send time →
+  ~200 people). Auto-send is off by default. Trigger logic in `sending.run_trigger`: off or week skipped → 200; before send time →
   503 (retry); after Saturday noon → 200 skip; send failure → 503 + one alert email. `send_week` locks the row
   so overlapping retries send once. Test locally under
   `override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')`.
@@ -100,4 +100,4 @@ WeeklyAnnouncement (saturday unique, overrides [null = default], sent_at/sent_by
 - `DEBUG` off ⇒ browsable API disabled (JSON renderer only).
 - Prod container runs `migrate` then `redis-server` then `gunicorn` (see `Dockerfile`) — migrations auto-apply on deploy.
 
-_Last synced: a1da5a9 (2026-11-25)_
+_Last synced: 0d1ae8e (2026-11-26)_

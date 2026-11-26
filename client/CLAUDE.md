@@ -22,6 +22,7 @@ are proxied to Django on :8000.
 | `src/utils/dateTime.tsx` | Date helpers (`convertToDateTimeISO`, ...). |
 | `src/components/EmailVolunteerDialog.tsx` | Shared "link email to existing volunteer (search only, incl. inactive) or create one" dialog (`mode`: both/link/create). Used by Matching Today board set up and Unlinked emails. No automatic name suggestions — sign-in names are often arbitrary. |
 | `src/utils/boardMatches.tsx` | Pure optimistic-update rules for Matching Today board; must mirror `records/views.py` match/unmatch semantics (self row deleted on pairing, self ignored if paired, unmatch without volunteer clears all). |
+| `MatchBoard` bottom sheet | Grows to a fixed 85vh once the search box is focused, so filtering can't shrink it and drop the search box behind the phone keyboard. |
 | `src/utils/attendanceExport.tsx` | Builds attendance .xlsx client-side with `exceljs` (dynamic import → separate chunk). One column per date, header = real Excel date, names sorted under it. |
 
 ## Routes → pages → components
@@ -35,7 +36,7 @@ are proxied to Django on :8000.
 | `/ops/milal-friends` | `MilalFriendPage` | `UserCreate`, `UserUpdate` (view/edit/delete; volunteer-only sections hidden), `AttendanceCalendar` (daily/range views + "Export to Excel") |
 | `/ops/matching` | `MatchingPage` | `MatchBoard` ("Today", default tab — mobile volunteer-first board: polls `today_board` every 20s, bottom-sheet friend picker, per-pair remove + Undo, set up unlinked check-ins), `UserMatch` ("Classic", original two-list UI, kept as fallback). Last tab remembered in localStorage by name (`matchingPageTabName`). |
 | `/ops/volunteer-hours` | `HoursPage` | `HoursCreate` (bulk create), `Report` (email PDF reports) |
-| `/ops/email` | `EmailPage` | Weekly announcement: auto-send switch, upcoming 6 Saturdays + recent sends; `AnnouncementWeekDialog` (per-week overrides prefilled with defaults — only differences are saved; live server-rendered preview in a sandboxed iframe; Copy for Gmail swaps the logo to `/milal-email-logo.png`; Send test to me; Send now), `AnnouncementSettingsDialog` (template text, send day/time). Types in `types/announcements.tsx`. |
+| `/ops/email` | `EmailPage` | Weekly announcement: auto-send switch, upcoming 6 Saturdays + recent sends; `AnnouncementWeekDialog` (per-week overrides prefilled with defaults — only differences are saved; live server-rendered preview in a sandboxed iframe; Copy for Gmail swaps the logo to `/milal-email-logo.png`; Send test to me; Skip this week / Undo skip; Send now), `AnnouncementSettingsDialog` (template text, send day/time). Types in `types/announcements.tsx`. |
 | `/ops/checkin-qr` | `CheckinQRPage` | `SigninQRCode`, `SigninToken`, `CheckinHistory` |
 | `/ops/developer` | `DeveloperPage` | `ClearCache`, `ActiveFilterToggle`, `UpdateVolunteerActiveState` |
 | `/ops/contact` | `ContactPage` | — |
@@ -72,4 +73,4 @@ decoded access token (else → `/401`).
 - `REACT_APP_SERVER_URL` exists in env files but is unused — axios calls are relative `/api/...`.
 - Google OAuth client ID is hard-coded in `App.tsx` (legacy; Auth0 is the real auth).
 
-_Last synced: a1da5a9 (2026-11-25)_
+_Last synced: 0d1ae8e (2026-11-26)_

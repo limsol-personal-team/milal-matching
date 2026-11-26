@@ -30,12 +30,14 @@ export interface WeekOverrides {
   closing: string | null;
 }
 
-export type WeekStatus = 'standard' | 'custom' | 'no_milal' | 'sent' | 'failed';
+export type WeekStatus = 'standard' | 'custom' | 'no_milal' | 'skipped' | 'sent' | 'failed';
 
 export interface AnnouncementWeek extends Partial<WeekOverrides> {
   saturday: string; // YYYY-MM-DD
   send_at: string; // ISO datetime
   status: WeekStatus;
+  skipped_at?: string | null; // set = auto-send leaves this week alone
+  skipped_by?: string;
   sent_at?: string | null;
   sent_by?: string;
   last_attempt_at?: string | null;

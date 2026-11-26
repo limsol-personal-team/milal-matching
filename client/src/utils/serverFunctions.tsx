@@ -255,6 +255,16 @@ export const postAnnouncementTest = async (authToken: any, saturday: string, ove
   return callExternalApi(config, authToken);
 }
 
+// skip = auto-send leaves the week alone (e.g. sent by hand from Gmail); false undoes it
+export const postAnnouncementSkip = async (authToken: any, saturday: string, skip: boolean, by?: string) => {
+  const config: AxiosRequestConfig = {
+    url: "/api/announcements/skip",
+    method: "POST",
+    data: { saturday, skip, sent_by: by }
+  }
+  return callExternalApi(config, authToken);
+}
+
 // Sends the saved week to the whole group now
 export const postAnnouncementSendNow = async (authToken: any, saturday: string, sentBy?: string, resend = false) => {
   const config: AxiosRequestConfig = {
