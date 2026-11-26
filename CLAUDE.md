@@ -4,7 +4,7 @@ Internal ops app for the Milal ministry: tracks **volunteers**, **Milal friends*
 serve), daily **volunteer ↔ friend matching**, and **volunteer service hours** (QR check-in on Saturdays,
 manual entry, emailed PDF hour reports).
 
-- `client/` — React 18 + TypeScript SPA (create-react-app), MUI (primary) + a little antd. See `client/CLAUDE.md`.
+- `client/` — React 18 + TypeScript SPA (create-react-app), MUI. See `client/CLAUDE.md`.
 - `server/` — Django 3.2 + DRF REST API, Postgres (prod) / SQLite (dev), Redis cache. See `server/CLAUDE.md`.
 - `docs/agent/` — deeper reference: `architecture.md` (flows, auth, deploy), `api.md` (endpoint ↔ client function contract).
 - `docs/infrastructure.md` — AWS inventory, system diagram (Mermaid), costs. `infra/` — CDK app + `infra/CLAUDE.md` rules + runbook.
@@ -63,4 +63,4 @@ Keep entries terse — describe *what exists and why it's surprising*, not code 
 Then bump the `Last synced` line at the bottom of each file you touched. To catch drift in bulk, run
 `/sync-agent-docs`.
 
-_Last synced: eaeed1a (2026-11-21)_
+_Last synced: edfd679 (2026-11-26)_

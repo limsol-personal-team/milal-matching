@@ -10,7 +10,7 @@ from rest_framework import status, viewsets
 from rest_framework.views import APIView
 
 import uuid
-from utils.throttling import NoThrottle
+from utils.throttling import CheckinRateThrottle, NoThrottle
 from utils.decorators import SERIALIZER_CACHE_KEY
 from users.models import EmailAccount
 from records.models import VolunteerHours
@@ -50,6 +50,7 @@ class AuthViewSet(viewsets.ViewSet):
         methods=["get"],
         url_path="sign_in_check",
         url_name="sign_in_check",
+        throttle_classes=[CheckinRateThrottle],
     )
     def sign_in_check(self, request):
         if request.method == "GET":
@@ -67,6 +68,7 @@ class AuthViewSet(viewsets.ViewSet):
         methods=["post"],
         url_path="sign_in_record",
         url_name="sign_in_record",
+        throttle_classes=[CheckinRateThrottle],
     )
     def sign_in_record(self, request):
         name = request.data.get("name")

@@ -1,6 +1,7 @@
 import datetime
 import os
 import subprocess
+import threading
 import tempfile
 from pathlib import Path
 from users.utils import calculate_volunteer_hours_with_bonus
@@ -119,6 +120,8 @@ def convert_docx_to_pdf_libreoffice(docx_file, pdf_file):
             # Run LibreOffice conversion
             result = subprocess.run([
                 cmd,
+                # Own profile per process/thread: two conversions sharing the default profile collide
+                f'-env:UserInstallation=file:///tmp/lo-profile-{os.getpid()}-{threading.get_ident()}',
                 '--headless',
                 '--convert-to', 'pdf',
                 '--outdir', output_dir,

@@ -8,7 +8,7 @@ Full inventory, diagram, and costs: `docs/infrastructure.md`. Infra is CDK in `i
 ```
 Browser ──► Route 53 milal-app.com ──► CloudFront E2Q5VWMPCNPJIO (CDK MilalEdge)
               ├─ /*     ──► S3 client bucket (React build, private via OAC)
-              └─ /api/* ──► App Runner milal-app-server (CDK MilalApp; gunicorn + in-container redis-server)
+              └─ /api/* ──► App Runner milal-app-server (CDK MilalApp; gunicorn 2×4 threads + in-container redis-server)
                                ──► RDS Postgres milal-app (hand-managed; SG allows 5432)
                                ──► Gmail SMTP (saturdayagape@gmail.com)
 Auth0 (tenant = AUTH0_DOMAIN, audience https://milal-app.com) issues RS256 JWTs to the SPA.
@@ -89,4 +89,4 @@ Docker Desktop running; App Runner auto-deploys from ECR and runs `migrate` on s
 (`client/deploy_scripts/deploy-to-s3.js`). Both scripts read targets from the CDK stack outputs.
 Infrastructure changes: `npx cdk diff` → user approval → `npx cdk deploy` from `infra/cdk`.
 
-_Last synced: c9e425f (2026-11-24)_
+_Last synced: edfd679 (2026-11-26)_

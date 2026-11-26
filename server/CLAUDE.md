@@ -45,7 +45,7 @@ WeeklyAnnouncement (saturday unique, overrides [null = default], skipped_at/by, 
 - `Volunteer`, `MilalFriend`, `EmailAccount` viewsets → `HasAdminPermission`.
 - `MilalMatching`, `VolunteerHours`, `auth/sign_in_token`, `cache/*` → `IsAuthenticated` only.
 - `announcements/*` → `HasAdminPermission`, except `announcements/trigger`: shared token header, no JWT, no throttle.
-- Public (no auth): `auth/sign_in_check`, `auth/sign_in_record`, `/ping`. Anon throttle = **10/min per IP**.
+- Public (no auth): `auth/sign_in_check`, `auth/sign_in_record`, `/ping`. Anon throttle = **10/min**; the two check-in actions use `CheckinRateThrottle` (scope `checkin`, **120/min**).
 
 ## Key behaviors
 
@@ -90,7 +90,9 @@ WeeklyAnnouncement (saturday unique, overrides [null = default], skipped_at/by, 
   emails via `volunteer.emailaccount_set` (see `/prod-shell-setup`).
 - `records/templates/volunteer_report_template.docx` is **untracked** (root `.gitignore` has `*.docx`). It exists
   only locally and gets into the Docker image via `COPY .`; a fresh clone can't generate reports.
-- Shared Wi-Fi at Saturday check-in means many volunteers share one IP → anon throttle (10/min) can 429 sign-ins.
+- Shared Wi-Fi at Saturday check-in means many volunteers share one IP, hence the separate 120/min `checkin` throttle.
+  DRF keys throttles on the whole `X-Forwarded-For` chain (`NUM_PROXIES` unset); behind CloudFront + App Runner the
+  hop count is unverified, so don't set `NUM_PROXIES` without checking real headers (a wrong value keys on a proxy IP).
 - `VolunteerSerializer` (full) is expensive: per-object hours aggregates + recommendations. Use the
   `list_lightweight` actions for dropdowns/lists.
 - Several views import inside functions to avoid circular imports (`users` ↔ `records` serializers).
@@ -99,5 +101,9 @@ WeeklyAnnouncement (saturday unique, overrides [null = default], skipped_at/by, 
   the schedule resource resets it to the CDK default. The Email page shows "doesn't match" → **Fix**.
 - `DEBUG` off ⇒ browsable API disabled (JSON renderer only).
 - Prod container runs `migrate` then `redis-server` then `gunicorn` (see `Dockerfile`) — migrations auto-apply on deploy.
+  `gunicorn.conf.py`: 2 workers × 4 threads, 120s timeout (App Runner's request cap), access log on. Prod DB uses
+  `CONN_MAX_AGE=60` (Django 3.2 has no connection health checks: after an RDS restart one request may fail, then it reconnects).
+- LibreOffice gets a per-process/thread profile (`-env:UserInstallation`) in `records/utils.py`; parallel conversions
+  sharing the default profile fail. The client sends reports in batches of 5 to stay under 120s.
 
-_Last synced: 3cc78cc (2026-11-26)_
+_Last synced: edfd679 (2026-11-26)_

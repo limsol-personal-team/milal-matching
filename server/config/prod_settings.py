@@ -25,5 +25,7 @@ DATABASES = {
         "PASSWORD": os.getenv("DB_PASSWORD"),
         "HOST": os.getenv("DB_ENDPOINT"),
         "PORT": os.getenv("DB_PORT"),
+        # Reuse connections for a minute instead of reconnecting (TLS + auth) on every request
+        "CONN_MAX_AGE": 60,
     }
 }

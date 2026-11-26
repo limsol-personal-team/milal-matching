@@ -40,6 +40,8 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_THROTTLE_RATES': {
         'anon': '10/minute',  # Limit non-authenticated users to 10 requests per minute
+        # QR check-in: a room of phones on one Wi-Fi shares an IP, and each check-in is 2 requests
+        'checkin': '120/minute',
     }
 }
 

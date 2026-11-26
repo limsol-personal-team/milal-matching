@@ -1,23 +1,26 @@
 import * as React from "react";
 import { Navigate, useRoutes } from "react-router-dom";
-// layouts
-import OpsDashboard from "../layout/OpsDashboard";
+// Public pages load with the app; everything behind login is split into chunks fetched when first opened,
+// so phones at Saturday check-in don't download the admin screens
 import Dashboard from "../layout/Dashboard";
-// pages
 import CheckInAuthPage from "../pages/public/CheckinAuthPage";
 import CheckInPage from "../pages/public/CheckinPage";
-import CheckInQRPage from "../pages/CheckinQRPage";
 import ErrorPage from "../pages/ErrorPage";
-import HomePage from "../pages/HomePage";
-import MatchingPage from "../pages/MatchingPage";
-import UserPage from "../pages/UserPage";
-import HoursPage from "../pages/HoursPage";
-import { Auth0Guard } from "../components/Auth0Guard";
 import UnauthorizedPage from "../pages/UnauthorizedPage";
-import MilalFriendPage from "../pages/MilalFriendPage";
-import DeveloperPage from "../pages/DeveloperPage";
-import ContactPage from "../pages/ContactPage";
-import EmailPage from "../pages/EmailPage";
+import { Auth0Guard } from "../components/Auth0Guard";
+
+const OpsDashboard = React.lazy(() => import("../layout/OpsDashboard"));
+const HomePage = React.lazy(() => import("../pages/HomePage"));
+const UserPage = React.lazy(() => import("../pages/UserPage"));
+const MilalFriendPage = React.lazy(() => import("../pages/MilalFriendPage"));
+const MatchingPage = React.lazy(() => import("../pages/MatchingPage"));
+const HoursPage = React.lazy(() => import("../pages/HoursPage"));
+const EmailPage = React.lazy(() => import("../pages/EmailPage"));
+const CheckInQRPage = React.lazy(() => import("../pages/CheckinQRPage"));
+const DeveloperPage = React.lazy(() => import("../pages/DeveloperPage"));
+const ContactPage = React.lazy(() => import("../pages/ContactPage"));
+
+const page = (element: React.ReactNode) => <React.Suspense fallback={null}>{element}</React.Suspense>;
 
 // ----------------------------------------------------------------------
 
@@ -36,18 +39,18 @@ export default function Router() {
     },
     {
       path: "/ops",
-      element: <Auth0Guard component={OpsDashboard}/>,
+      element: page(<Auth0Guard component={OpsDashboard}/>),
       children: [
         { element: <Navigate to="/ops/home" />, index: true },
-        { path: "/ops/home", element: <HomePage /> },
-        { path: "/ops/volunteers", element: <UserPage /> },
-        { path: "/ops/milal-friends", element: <MilalFriendPage /> },
-        { path: "/ops/matching", element: <MatchingPage /> },
-        { path: "/ops/volunteer-hours", element: <HoursPage /> },
-        { path: "/ops/email", element: <EmailPage /> },
-        { path: "/ops/checkin-qr", element: <CheckInQRPage /> },
-        { path: "/ops/developer", element: <DeveloperPage /> },
-        { path: "/ops/contact", element: <ContactPage /> }
+        { path: "/ops/home", element: page(<HomePage />) },
+        { path: "/ops/volunteers", element: page(<UserPage />) },
+        { path: "/ops/milal-friends", element: page(<MilalFriendPage />) },
+        { path: "/ops/matching", element: page(<MatchingPage />) },
+        { path: "/ops/volunteer-hours", element: page(<HoursPage />) },
+        { path: "/ops/email", element: page(<EmailPage />) },
+        { path: "/ops/checkin-qr", element: page(<CheckInQRPage />) },
+        { path: "/ops/developer", element: page(<DeveloperPage />) },
+        { path: "/ops/contact", element: page(<ContactPage />) }
       ],
     },
     {

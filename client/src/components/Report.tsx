@@ -1,5 +1,5 @@
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Paper, Stack, Switch,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, LinearProgress, Paper, Stack, Switch,
   Typography,
 } from '@mui/material';
 import { useAuth0 } from '@auth0/auth0-react';
@@ -14,6 +14,7 @@ type Result =
   | { kind: 'sent'; sent: string[]; failed: { name: string; reason: string }[]; emails: number }
   | { kind: 'error'; details: string[] };
 
+const BATCH_SIZE = 5;
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 // Emails each selected volunteer a PDF of their hours (to every linked email)
@@ -29,6 +30,7 @@ export default function Report() {
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -69,24 +71,32 @@ export default function Report() {
   const emailCount = sendable.reduce((total, id) => total + (emailsByVolunteer?.get(id)?.length || 0), 0);
   const rangeLabel = range.start || range.end ? formatDateRange(range) : 'all time';
 
+  // Small batches: each report runs LibreOffice for a few seconds, and the host cuts requests off at 2 minutes
   const send = async () => {
     setSending(true);
     setResult(null);
-    const token = await getAccessTokenSilently();
-    const res = await sendVolunteerReport(token, sendable, attachLogs, range.start || undefined, range.end || undefined);
-    setSending(false);
-    setConfirming(false);
-    if (res.error) {
-      const body = (res.error as any)?.response?.data;
-      setResult({ kind: 'error', details: body?.details || [body?.error || 'The server didn\'t respond.'] });
-      return;
+    const sent: string[] = [];
+    const failed: { name: string; reason: string }[] = [];
+    let emails = 0;
+    for (let i = 0; i < sendable.length; i += BATCH_SIZE) {
+      const batch = sendable.slice(i, i + BATCH_SIZE);
+      setProgress({ done: i, total: sendable.length });
+      const token = await getAccessTokenSilently();
+      const res = await sendVolunteerReport(token, batch, attachLogs, range.start || undefined, range.end || undefined);
+      if (res.error) {
+        const body = (res.error as any)?.response?.data;
+        const reason = body?.details?.join('; ') || body?.error || 'The server didn\'t respond.';
+        batch.forEach((id) => failed.push({ name: names.get(id) || 'Unknown', reason }));
+      } else {
+        sent.push(...(res.data.successful_volunteers || []));
+        failed.push(...(res.data.failed_volunteers || []).map(([reason, name]: [string, string]) => ({ name, reason })));
+        emails += res.data.total_emails_sent || 0;
+      }
     }
-    setResult({
-      kind: 'sent',
-      sent: res.data.successful_volunteers || [],
-      failed: (res.data.failed_volunteers || []).map(([reason, name]: [string, string]) => ({ name, reason })),
-      emails: res.data.total_emails_sent || 0,
-    });
+    setSending(false);
+    setProgress(null);
+    setConfirming(false);
+    setResult(sent.length ? { kind: 'sent', sent, failed, emails } : { kind: 'error', details: failed.map((f) => `${f.name}: ${f.reason}`) });
     setSelectedIds([]);
   };
 
@@ -161,8 +171,13 @@ export default function Report() {
           <Typography variant="body2" color="text.secondary">
             {sendable.map((id) => names.get(id)).join(', ')}
           </Typography>
-          {sending && sendable.length > 5 && (
-            <Typography variant="body2" sx={{ mt: 1 }}>Building PDFs takes a few seconds each. Keep this open.</Typography>
+          {progress && (
+            <Box sx={{ mt: 2 }}>
+              <LinearProgress variant="determinate" value={(progress.done / progress.total) * 100} />
+              <Typography variant="body2" sx={{ mt: 0.5 }}>
+                {progress.done} of {progress.total} done. Building PDFs takes a few seconds each. Keep this open.
+              </Typography>
+            </Box>
           )}
         </DialogContent>
         <DialogActions>

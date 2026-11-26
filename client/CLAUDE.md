@@ -39,7 +39,7 @@ are proxied to Django on :8000.
 | `/ops/matching` | `MatchingPage` | `MatchBoard` ("Today", default tab — mobile volunteer-first board: polls `today_board` every 20s, bottom-sheet friend picker, per-pair remove + Undo, set up unlinked check-ins), `UserMatch` ("Classic", original two-list UI, kept as fallback). Last tab remembered in localStorage by name (`matchingPageTabName`). |
 | `/ops/volunteer-hours` | `HoursPage` | `HoursCreate` ("Add hours": event type chips (Special event = `other`), name, date, hours presets → `VolunteerChecklist` → review dialog → Undo snackbar; "Recent events" groups the last 12 months of `other`/`orientation`/`backfill` rows by type + day + name, tap to remove people, delete all, or "Add people" (prefills the form; people already in it are flagged)), `Report` ("Send reports": `DateRangeField` ("All time" default) → `VolunteerChecklist` (flags volunteers with no linked email; they're skipped, not sent) → summary + review dialog → readable sent/failed result) |
 | `/ops/email` | `EmailPage` | Weekly announcement: auto-send switch, upcoming 6 Saturdays + recent sends; `AnnouncementWeekDialog` (per-week overrides prefilled with defaults — only differences are saved; live server-rendered preview in a sandboxed iframe; Copy for Gmail swaps the logo to `/milal-email-logo.png`; Send test to me; Skip this week / Undo skip; Send now), `AnnouncementSettingsDialog` (template text, send day/time). Types in `types/announcements.tsx`. |
-| `/ops/checkin-qr` | `CheckinQRPage` | `SigninQRCode`, `SigninToken`, `CheckinHistory` |
+| `/ops/checkin-qr` | `CheckinQRPage` | `SigninQRCode` (QR canvas with white margin; Copy image (PNG to clipboard) / Download PNG), `SigninToken`, `CheckinHistory` |
 | `/ops/developer` | `DeveloperPage` | `ClearCache`, `ActiveFilterToggle`, `UpdateVolunteerActiveState` |
 | `/ops/contact` | `ContactPage` | — |
 
@@ -53,10 +53,11 @@ decoded access token (else → `/401`).
 - **Feedback**: `AlertToaster` with `errorStatus/successStatus/successMessage` state props.
 - **Active filter**: `useActiveFilter().showActiveOnly` → append `ACTIVE_FILTER_QUERY` (`active=true`) to list queries.
 - **Lists/dropdowns**: use `getVolunteerListLightweight` / `getMilalFriendListLightweight` (id + name only),
-  not the full `getUserData`. Pickers use `SearchScrollList` / `ScrollList`.
+  not the full `getUserData`. Pickers use `VolunteerChecklist` (multi) or `SearchScrollList`.
 - **Search inputs**: spread `NO_AUTOCORRECT_INPUT_PROPS` (from `SearchScrollList`) into `inputProps` on any name/search field — mobile keyboards otherwise autocorrect names.
 - **Mobile**: Matching is used on phones at the venue; keep tap targets ≥ 48px and avoid side-by-side columns there.
-- **UI library**: MUI for everything new. antd is only used in `ScrollList` (+ `static/Antdstyle.css`).
+- **UI library**: MUI only (antd was removed).
+- **Code splitting**: `providers/routes.tsx` lazy-loads every `/ops/*` page and `OpsDashboard` (`React.lazy` + `page()` Suspense wrapper). Public check-in pages stay in the main bundle; keep heavy imports out of them.
 - Query strings are built by hand (`?volunteer=${id}`); server filters are DRF `filterset_fields` (see `docs/agent/api.md`).
 
 ## Gotchas
@@ -76,4 +77,4 @@ decoded access token (else → `/401`).
 - `REACT_APP_SERVER_URL` exists in env files but is unused — axios calls are relative `/api/...`.
 - Google OAuth client ID is hard-coded in `App.tsx` (legacy; Auth0 is the real auth).
 
-_Last synced: 3cc78cc (2026-11-26)_
+_Last synced: edfd679 (2026-11-26)_

@@ -71,11 +71,18 @@ class VolunteerSerializer(VolunteerMixin, serializers.ModelSerializer):
     is_day_matched = serializers.SerializerMethodField()
     recommended_match = serializers.SerializerMethodField()
 
+    def _hours_with_bonus(self, obj):
+        # hours and bonus_hours come from one aggregate query; remember it per object for the second field
+        cache = self.__dict__.setdefault("_hours_cache", {})
+        if obj.pk not in cache:
+            cache[obj.pk] = calculate_volunteer_hours_with_bonus(obj)
+        return cache[obj.pk]
+
     def get_hours(self, obj):
-        return calculate_volunteer_hours_with_bonus(obj)[0]
+        return self._hours_with_bonus(obj)[0]
 
     def get_bonus_hours(self, obj):
-        return calculate_volunteer_hours_with_bonus(obj)[1]
+        return self._hours_with_bonus(obj)[1]
     
     def get_linked_emails(self, obj):
         return obj.emailaccount_set.values_list("email", flat=True)
