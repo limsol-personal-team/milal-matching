@@ -198,6 +198,7 @@ python manage.py migrate
 python manage.py seed_dev_data            # add/refresh sample data
 python manage.py seed_dev_data --today    # also add check-ins for today (Matching page "checked in today")
 python manage.py seed_dev_data --flush    # wipe ALL local users/hours/matches first
+python manage.py seed_dev_data --crowd 150  # also ~150 name-only volunteers + 50 friends (test long lists)
 ```
 
 ### `send_milal_camp_report`

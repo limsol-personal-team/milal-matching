@@ -81,7 +81,7 @@ WeeklyAnnouncement (saturday unique, overrides [null = default], skipped_at/by, 
 | `filter_recent_users [--month --year]` | Volunteers with hours since a month. |
 | `get_users_by_emails <file>` | Names for a list of emails. |
 | `export_volunteer_hours <uuid> [--start_date --end_date --docx --pdf --logs ...]` | Local report files. |
-| `seed_dev_data [--flush] [--today]` | Local-only sample data (12 volunteers, 8 friends, linked + unlinked emails, ~12 Saturdays of hours/matches; friends attend ~80% of weeks). Idempotent via uuid5 IDs; refuses unless SQLite + `PROD_ENV` false. `--today` adds today's check-ins (6 linked + 2 unlinked emails); history never includes today. |
+| `seed_dev_data [--flush] [--today] [--crowd N]` | Local-only sample data (12 volunteers, 8 friends, linked + unlinked emails, ~12 Saturdays of hours/matches; friends attend ~80% of weeks). Idempotent via uuid5 IDs; refuses unless SQLite + `PROD_ENV` false. `--today` adds today's check-ins (6 linked + 2 unlinked emails); history never includes today. `--crowd N` adds N name-only volunteers + N/3 friends (1 in 6 inactive; max 528) for long-list UI. |
 | `send_milal_camp_report --emails ... --start_date --end_date --hours [--attach_hours_logs] [--dry-run]` | Ensures an `other` hours record described `Milal Camp <year>` exists per email (creates if missing), then **emails** a camp-scoped PDF. |
 
 ## Gotchas
@@ -100,4 +100,4 @@ WeeklyAnnouncement (saturday unique, overrides [null = default], skipped_at/by, 
 - `DEBUG` off ⇒ browsable API disabled (JSON renderer only).
 - Prod container runs `migrate` then `redis-server` then `gunicorn` (see `Dockerfile`) — migrations auto-apply on deploy.
 
-_Last synced: 0d1ae8e (2026-11-26)_
+_Last synced: 3cc78cc (2026-11-26)_

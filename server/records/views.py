@@ -6,6 +6,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from records.models import MilalMatching, VolunteerHours
 from records.serializers import MilalMatchingSerializer, VolunteerHoursSerializer
+from django.core.exceptions import ValidationError
 from django.core.mail import EmailMessage
 from django.conf import settings
 from django.db.models import Count, Sum
@@ -182,6 +183,56 @@ class MilalMatchingViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
+    @action(detail=False, methods=["get"], url_path="attendance", url_name="attendance")
+    def attendance(self, request):
+        """Milal friends present per day in ?start=&end= (YYYY-MM-DD, inclusive), names only.
+
+        One query, unlike the list endpoint (which serializes the full volunteer, hours totals and all, per row).
+        Rows mirror the list shape the client export uses: {match_date, milal_friend, volunteer}."""
+        try:
+            start = datetime.strptime(request.query_params.get("start", ""), "%Y-%m-%d").date()
+            end = datetime.strptime(request.query_params.get("end", ""), "%Y-%m-%d").date()
+        except ValueError:
+            return Response({"error": "start and end (YYYY-MM-DD) are required"}, status=status.HTTP_400_BAD_REQUEST)
+        if end < start:
+            return Response({"error": "end is before start"}, status=status.HTTP_400_BAD_REQUEST)
+
+        rows = (
+            MilalMatching.objects.filter(match_date__gte=start, match_date__lte=end, milal_friend__isnull=False)
+            .values(
+                "match_date",
+                "milal_friend",
+                "milal_friend__first_name",
+                "milal_friend__last_name",
+                "volunteer",
+                "volunteer__first_name",
+                "volunteer__last_name",
+            )
+            .order_by("match_date")
+        )
+        return Response(
+            [
+                {
+                    "match_date": row["match_date"].isoformat(),
+                    "milal_friend": {
+                        "id": row["milal_friend"],
+                        "first_name": row["milal_friend__first_name"],
+                        "last_name": row["milal_friend__last_name"],
+                    },
+                    "volunteer": (
+                        {
+                            "id": row["volunteer"],
+                            "first_name": row["volunteer__first_name"],
+                            "last_name": row["volunteer__last_name"],
+                        }
+                        if row["volunteer"]
+                        else None
+                    ),
+                }
+                for row in rows
+            ]
+        )
+
     @action(
         detail=False,
         methods=["get"],
@@ -289,7 +340,7 @@ class VolunteerHoursViewSet(viewsets.ModelViewSet):
     filterset_fields = {
         "volunteer": ["exact", "isnull"],
         "email": ["exact"],
-        "service_type": ["exact"],
+        "service_type": ["exact", "in"],
         "service_date": ["exact", "gte", "lte"],
     }
 
@@ -321,6 +372,18 @@ class VolunteerHoursViewSet(viewsets.ModelViewSet):
         return Response(
             serializer.data, status=status.HTTP_201_CREATED, headers=headers
         )
+
+    @action(detail=False, methods=["post"], url_path="bulk_delete", url_name="bulk_delete")
+    def bulk_delete(self, request):
+        """{ids}: deletes those hours records in one go (Hours page Undo / delete an event's entries)"""
+        ids = request.data.get("ids")
+        if not ids or not isinstance(ids, list):
+            return Response({"error": "ids (a list) is required"}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            deleted, _ = VolunteerHours.objects.filter(id__in=ids).delete()
+        except ValidationError:
+            return Response({"error": "ids must be UUIDs"}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"deleted": deleted})
 
     @action(detail=False, methods=["get"], url_path="checkin_history", url_name="checkin_history")
     def checkin_history(self, request):

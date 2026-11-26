@@ -1,7 +1,14 @@
-import { MatchData } from '../types/modelSchema';
+type NamedPerson = { id: string; first_name: string; last_name: string };
+
+// What the export needs from a match row (GET /records or /records/attendance)
+export interface AttendanceRow {
+  match_date: string;
+  milal_friend: NamedPerson | null;
+  volunteer?: NamedPerson | null;
+}
 
 // Group match records into { 'YYYY-MM-DD': ['First Last', ...] }, names sorted by first then last name
-export const groupAttendanceByDate = (matches: MatchData[]): Map<string, string[]> => {
+export const groupAttendanceByDate = (matches: AttendanceRow[]): Map<string, string[]> => {
   const friendsByDate = new Map<string, Map<string, { first_name: string; last_name: string }>>();
 
   matches.forEach((match) => {
@@ -28,7 +35,7 @@ export const groupAttendanceByDate = (matches: MatchData[]): Map<string, string[
 };
 
 // Build an .xlsx with one column per date (header row = real Excel dates) and attendees listed underneath
-export const exportAttendanceXlsx = async (matches: MatchData[], fileName: string) => {
+export const exportAttendanceXlsx = async (matches: AttendanceRow[], fileName: string) => {
   // Loaded on demand so exceljs stays out of the main bundle
   const ExcelJS = (await import('exceljs')).default;
   const attendance = groupAttendanceByDate(matches);

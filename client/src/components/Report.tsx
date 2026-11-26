@@ -1,258 +1,175 @@
-import { Typography, Button, Box, Alert, FormControlLabel, Checkbox, Chip, TextField } from '@mui/material';
-import * as React from 'react';
-import { useState, useEffect } from 'react';
-import { v4 as uuid } from 'uuid';
-import { getUserData, sendVolunteerReport, getVolunteerListLightweight } from '../utils/serverFunctions';
+import {
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Paper, Stack, Switch,
+  Typography,
+} from '@mui/material';
 import { useAuth0 } from '@auth0/auth0-react';
-import { UserTypes, ACTIVE_FILTER_QUERY } from '../utils/constants';
-import { SearchScrollList, ScrollListProps } from './SearchScrollList';
-import { VolunteerData } from '../types/modelSchema';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useActiveFilter } from '../providers/activeFilterProvider';
-import AlertToaster from './AlertToaster';
-import ApiResponseDisplay from './ApiResponseDisplay';
+import { ACTIVE_FILTER_QUERY } from '../utils/constants';
+import { getEmailAccounts, getVolunteerListLightweight, sendVolunteerReport } from '../utils/serverFunctions';
+import DateRangeField, { DateRangeValue, formatDateRange } from './DateRangeField';
+import VolunteerChecklist, { ChecklistPerson } from './VolunteerChecklist';
 
+type Result =
+  | { kind: 'sent'; sent: string[]; failed: { name: string; reason: string }[]; emails: number }
+  | { kind: 'error'; details: string[] };
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+// Emails each selected volunteer a PDF of their hours (to every linked email)
 export default function Report() {
   const { getAccessTokenSilently } = useAuth0();
   const { showActiveOnly } = useActiveFilter();
-  
-  // User selection state
-  const [nameList, setNameList] = useState<Object[]>([]);
-  const [usersDataMap, setUsersDataMap] = useState<any>({});
-  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
-  const [selectedUsersData, setSelectedUsersData] = useState<Partial<VolunteerData>[]>([]);
-  
-  // Report options state
-  const [attachHoursLogs, setAttachHoursLogs] = useState<boolean>(false);
-  const [startDate, setStartDate] = useState<string>('');
-  const [endDate, setEndDate] = useState<string>('');
-  const dateRangeError = Boolean(startDate && endDate && endDate < startDate);
 
-  // Alert state
-  const [errorStatus, setErrorStatus] = useState(false);
-  const [successStatus, setSuccessStatus] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [result, setResult] = useState<any>(null);
-
-  const loadUsers = async () => {
-    const authToken = await getAccessTokenSilently();
-    const queryString = showActiveOnly ? ACTIVE_FILTER_QUERY : undefined;
-    const res = await getVolunteerListLightweight(authToken, queryString);
-    if (!res.error) {
-      let nameList = res.data.map(({ first_name, last_name, id }: any) => ( 
-        { 
-          id: id,
-          display: first_name + " " + last_name,
-        })
-      );
-      // @ts-ignore for now
-      let usersDataMap = res.data.reduce((obj, item) => {
-        obj[item.id] = item;
-        return obj;
-      }, {});
-      setNameList(nameList);
-      setUsersDataMap(usersDataMap);
-    }
-  };
-
-  const handleOptionClick = (idList: string[]) => {
-    setSelectedUserIds(idList);
-    const selectedData = idList.map(id => usersDataMap[id]).filter(Boolean);
-    setSelectedUsersData(selectedData);
-  };
-
-  const handleSelectAll = () => {
-    const allIds = nameList.map((item: any) => item.id);
-    setSelectedUserIds(allIds);
-    const allData = allIds.map(id => usersDataMap[id]).filter(Boolean);
-    setSelectedUsersData(allData);
-  };
-
-  const handleDeselectAll = () => {
-    setSelectedUserIds([]);
-    setSelectedUsersData([]);
-  };
-
-  const handleDeselectVolunteer = (id: string) => {
-    const updatedIds = selectedUserIds.filter(uid => uid !== id);
-    setSelectedUserIds(updatedIds);
-    setSelectedUsersData(updatedIds.map(uid => usersDataMap[uid]).filter(Boolean));
-  };
-
-  const handleSendReport = async () => {
-    if (selectedUserIds.length === 0 || dateRangeError) {
-      return;
-    }
-
-    setIsLoading(true);
-    setErrorStatus(false);
-    setSuccessStatus(false);
-    setResult(null);
-
-    const authToken = await getAccessTokenSilently();
-    const res = await sendVolunteerReport(authToken, selectedUserIds, attachHoursLogs, startDate || undefined, endDate || undefined);
-    
-    if (!res.error) {
-      setSuccessStatus(true);
-      setResult(res.data);
-    } else {
-      setErrorStatus(true);
-    }
-    setIsLoading(false);
-  };
+  const [people, setPeople] = useState<ChecklistPerson[]>([]);
+  const [emailsByVolunteer, setEmailsByVolunteer] = useState<Map<string, string[]> | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [range, setRange] = useState<DateRangeValue>({ start: '', end: '' });
+  const [attachLogs, setAttachLogs] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [result, setResult] = useState<Result | null>(null);
 
   useEffect(() => {
-    loadUsers();
-  }, [showActiveOnly]);
-
-  const scrollListProps: ScrollListProps = {
-    initialItemList: nameList,
-    handleOptionClick: handleOptionClick,
-    isMultiSelect: true,
-    selectedIds: selectedUserIds
-  };
-
-  const getSuccessMessage = () => {
-    if (!result) return '';
-    
-    if (result.total_sent === 1) {
-      return `Volunteer report sent successfully!${attachHoursLogs ? ' Hours logs included.' : ''}`;
-    } else {
-      let message = `Reports sent for ${result.total_sent} volunteer(s)`;
-      
-      if (result.total_failed > 0) {
-        message += `, ${result.total_failed} failed`;
+    (async () => {
+      const token = await getAccessTokenSilently();
+      const [volunteers, emails] = await Promise.all([
+        getVolunteerListLightweight(token, showActiveOnly ? ACTIVE_FILTER_QUERY : undefined),
+        getEmailAccounts(token, 'user__isnull=false'),
+      ]);
+      if (!volunteers.error) {
+        setPeople(
+          volunteers.data
+            .map(({ id, first_name, last_name }: any) => ({ id, name: `${first_name} ${last_name}`.trim() }))
+            .sort((a: ChecklistPerson, b: ChecklistPerson) => a.name.localeCompare(b.name)),
+        );
       }
-      
-      if (result.total_emails_sent) {
-        message += `. Total emails sent: ${result.total_emails_sent}`;
+      if (!emails.error) {
+        const map = new Map<string, string[]>();
+        emails.data.forEach((account: any) => map.set(account.user, [...(map.get(account.user) || []), account.email]));
+        setEmailsByVolunteer(map);
       }
-      
-      message += attachHoursLogs ? '. Hours logs included.' : '';
-      
-      return message;
+    })();
+  }, [getAccessTokenSilently, showActiveOnly]);
+
+  const names = useMemo(() => new Map(people.map((person) => [person.id, person.name])), [people]);
+  // Reports go to linked emails, so volunteers without one would just fail
+  const noEmail = useMemo(() => {
+    const notes: Record<string, string> = {};
+    if (emailsByVolunteer) {
+      people.forEach((person) => {
+        if (!emailsByVolunteer.has(person.id)) notes[person.id] = 'No email linked, can\'t send';
+      });
     }
-  };
+    return notes;
+  }, [people, emailsByVolunteer]);
 
-  const isAllSelected = selectedUserIds.length === nameList.length && nameList.length > 0;
+  const sendable = selectedIds.filter((id) => !noEmail[id]);
+  const skipped = selectedIds.filter((id) => noEmail[id]);
+  const emailCount = sendable.reduce((total, id) => total + (emailsByVolunteer?.get(id)?.length || 0), 0);
+  const rangeLabel = range.start || range.end ? formatDateRange(range) : 'all time';
+
+  const send = async () => {
+    setSending(true);
+    setResult(null);
+    const token = await getAccessTokenSilently();
+    const res = await sendVolunteerReport(token, sendable, attachLogs, range.start || undefined, range.end || undefined);
+    setSending(false);
+    setConfirming(false);
+    if (res.error) {
+      const body = (res.error as any)?.response?.data;
+      setResult({ kind: 'error', details: body?.details || [body?.error || 'The server didn\'t respond.'] });
+      return;
+    }
+    setResult({
+      kind: 'sent',
+      sent: res.data.successful_volunteers || [],
+      failed: (res.data.failed_volunteers || []).map(([reason, name]: [string, string]) => ({ name, reason })),
+      emails: res.data.total_emails_sent || 0,
+    });
+    setSelectedIds([]);
+  };
 
   return (
-    <>
-      <AlertToaster
-        errorStatus={errorStatus}
-        setErrorStatus={setErrorStatus}
-        successStatus={successStatus}
-        setSuccessStatus={setSuccessStatus}
-        successMessage={getSuccessMessage()}
-        errorMessage="Failed to send volunteer reports. Please try again."
-      />
-
-      <Typography variant="h5" sx={{ mb: 3 }}>
-        Send Volunteer Reports
+    <Box sx={{ maxWidth: 720 }}>
+      <Typography variant="h6">Send hour reports</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        Each volunteer gets a PDF of their hours (bonus included) at every email linked to them.
       </Typography>
 
-      <Box sx={{ display: 'flex', gap: 2, mb: 3, flexWrap: 'wrap' }}>
-        <TextField
-          InputLabelProps={{ shrink: true }}
-          label="Start Date (optional)"
-          type="date"
-          size="small"
-          value={startDate}
-          onChange={(e) => setStartDate(e.target.value)}
-          helperText=" "
+      <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
+        <Typography variant="overline" color="text.secondary" component="div">1 · Hours from</Typography>
+        <DateRangeField label="Dates" value={range} onChange={setRange} allowEmpty emptyLabel="All time" size="small" fullWidth />
+        <FormControlLabel
+          sx={{ mt: 1 }}
+          control={<Switch checked={attachLogs} onChange={(event) => setAttachLogs(event.target.checked)} />}
+          label={<Typography variant="body2">Also attach a text log of every entry</Typography>}
         />
-        <TextField
-          InputLabelProps={{ shrink: true }}
-          label="End Date (optional)"
-          type="date"
-          size="small"
-          value={endDate}
-          onChange={(e) => setEndDate(e.target.value)}
-          error={dateRangeError}
-          helperText={dateRangeError ? 'End date must be after start date' : ' '}
-        />
-      </Box>
+      </Paper>
 
-      {/* Select All Toggle */}
-      <Box sx={{ mb: 2, display: 'flex', gap: 1 }}>
-        <Button
-          variant="outlined"
-          size="small"
-          onClick={handleSelectAll}
-          disabled={nameList.length === 0}
-        >
-          Select All ({nameList.length})
-        </Button>
-        <Button
-          variant="outlined"
-          size="small"
-          onClick={handleDeselectAll}
-          disabled={selectedUserIds.length === 0}
-        >
-          Deselect All
-        </Button>
-        {selectedUserIds.length > 0 && (
-          <Typography variant="body2" sx={{ alignSelf: 'center', ml: 1 }}>
-            {selectedUserIds.length} of {nameList.length} selected
-          </Typography>
-        )}
-      </Box>
+      <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
+        <Typography variant="overline" color="text.secondary" component="div">2 · Volunteers</Typography>
+        <VolunteerChecklist people={people} selectedIds={selectedIds} onChange={setSelectedIds} notes={noEmail} />
+      </Paper>
 
-      <SearchScrollList {...scrollListProps} />
-
-      {selectedUsersData.length > 0 && (
-        <Box sx={{ mt: 3 }}>
-          <Typography variant="h6" gutterBottom>
-            Selected Volunteers ({selectedUsersData.length}):
-          </Typography>
-          
-          <Box sx={{ mb: 2 }}>
-            {selectedUsersData.map((user) => (
-              <Chip
-                key={user.id}
-                label={`${user.first_name} ${user.last_name}`}
-                variant="outlined"
-                onClick={() => handleDeselectVolunteer(user.id!)}
-                sx={{ mr: 1, mb: 1, cursor: 'pointer' }}
-              />
-            ))}
+      <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }}>
+          <Box sx={{ flexGrow: 1 }}>
+            <Typography fontWeight={600}>
+              {sendable.length ? `${plural(sendable.length, 'report')} → ${plural(emailCount, 'email')}` : 'No one selected yet'}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Hours from {rangeLabel}{skipped.length ? ` · ${skipped.length} skipped (no email)` : ''}
+            </Typography>
           </Box>
-          
-          <Alert severity="info" sx={{ mb: 2 }}>
-            This will send PDF reports containing {startDate || endDate ? 'volunteer hours within the selected date range' : 'all volunteer hours'} to all email accounts linked to the selected volunteers.
-            {attachHoursLogs && " Detailed text logs of the included hours entries will also be attached."}
-          </Alert>
-
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={attachHoursLogs}
-                onChange={(e) => setAttachHoursLogs(e.target.checked)}
-              />
-            }
-            label="Attach hours logs"
-          />
-
-          <Button 
-            variant="contained" 
-            color="primary"
-            onClick={handleSendReport}
-            disabled={isLoading || selectedUserIds.length === 0 || dateRangeError}
-            sx={{ mt: 2 }}
-          >
-            {isLoading ? 'Sending Reports...' : `Send Reports (${selectedUserIds.length})`}
+          <Button variant="contained" size="large" disabled={!sendable.length || sending} onClick={() => setConfirming(true)}>
+            Review & send
           </Button>
-        </Box>
+        </Stack>
+      </Paper>
+
+      {result?.kind === 'sent' && (
+        <Alert severity={result.failed.length ? 'warning' : 'success'} onClose={() => setResult(null)}>
+          Sent {plural(result.sent.length, 'report')} ({plural(result.emails, 'email')}).
+          {result.failed.length > 0 && (
+            <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2 }}>
+              {result.failed.map((failure) => <li key={failure.name}>{failure.name}: {failure.reason}</li>)}
+            </Box>
+          )}
+        </Alert>
+      )}
+      {result?.kind === 'error' && (
+        <Alert severity="error" onClose={() => setResult(null)}>
+          Nothing was sent.
+          <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2 }}>
+            {result.details.map((detail, i) => <li key={i}>{detail}</li>)}
+          </Box>
+        </Alert>
       )}
 
-      {selectedUsersData.length === 0 && (
-        <Box sx={{ mt: 3 }}>
-          <Typography variant="body1" color="text.secondary">
-            Select one or more volunteers from the list above to send their reports.
+      <Dialog open={confirming} onClose={() => !sending && setConfirming(false)} fullWidth maxWidth="xs">
+        <DialogTitle>Email {plural(sendable.length, 'report')}?</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ mb: 1 }}>
+            Hours from {rangeLabel}{attachLogs ? ', with the entry log attached' : ''}. Goes to {plural(emailCount, 'email address')}.
           </Typography>
-        </Box>
-      )}
-
-      <ApiResponseDisplay response={result} title="Report Response:" />
-    </>
+          {skipped.length > 0 && (
+            <Alert severity="warning" sx={{ mb: 1 }}>
+              Skipping {skipped.map((id) => names.get(id)).join(', ')}: no email linked.
+            </Alert>
+          )}
+          <Typography variant="body2" color="text.secondary">
+            {sendable.map((id) => names.get(id)).join(', ')}
+          </Typography>
+          {sending && sendable.length > 5 && (
+            <Typography variant="body2" sx={{ mt: 1 }}>Building PDFs takes a few seconds each. Keep this open.</Typography>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirming(false)} disabled={sending}>Back</Button>
+          <Button variant="contained" onClick={send} disabled={sending}>{sending ? 'Sending…' : 'Send'}</Button>
+        </DialogActions>
+      </Dialog>
+    </Box>
   );
-} 
+}

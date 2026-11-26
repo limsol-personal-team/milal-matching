@@ -51,6 +51,16 @@ UNLINKED_EMAILS = [
 
 SATURDAYS_BACK = 12
 
+# --crowd: extra name-only people from these combinations, to see how long lists behave
+CROWD_FIRST = [
+    "Aaron", "Bella", "Brian", "Chloe", "Daniel", "Elijah", "Emily", "Ethan", "Faith", "Gabriel", "Isaac", "Jenny",
+    "Jonah", "Julia", "Kevin", "Lauren", "Lucas", "Megan", "Nathan", "Olivia", "Paul", "Rebecca", "Ryan", "Sophia",
+]
+CROWD_LAST = [
+    "Ahn", "Bae", "Chang", "Chung", "Ha", "Heo", "Hong", "Hwang", "Jang", "Jeon", "Ko", "Kwak", "Lee", "Min", "Noh",
+    "Pyo", "Ryu", "Seong", "Son", "Woo", "Yang", "Yu",
+]
+
 
 def seed_id(*parts):
     return uuid.uuid5(SEED_NAMESPACE, ":".join(str(p) for p in parts))
@@ -79,6 +89,13 @@ class Command(BaseCommand):
             action="store_true",
             help="Also create check-ins for today (for 'checked in today' filters on the Matching page)",
         )
+        parser.add_argument(
+            "--crowd",
+            type=int,
+            default=0,
+            metavar="N",
+            help="Also add N name-only volunteers and N/3 Milal friends (about 1 in 6 inactive) to test long lists",
+        )
 
     def handle(self, *args, **options):
         self._guard_against_prod()
@@ -95,11 +112,13 @@ class Command(BaseCommand):
             emails = self._seed_emails(volunteers)
             hours_count = self._seed_hours(rng, volunteers, emails, options["today"])
             match_count = self._seed_matches(rng, volunteers, friends)
+            crowd = self._seed_crowd(options["crowd"])
 
         self.stdout.write(self.style.SUCCESS(
             f"Seeded {len(volunteers)} volunteers, {len(friends)} Milal friends, "
             f"{EmailAccount.objects.count()} email accounts, {hours_count} hours records, "
             f"{match_count} matches."
+            + (f" Plus {crowd[0]} crowd volunteers and {crowd[1]} crowd friends." if options["crowd"] else "")
         ))
 
     def _guard_against_prod(self):
@@ -110,6 +129,34 @@ class Command(BaseCommand):
                 f"Refusing to seed: PROD_ENV={os.getenv('PROD_ENV')} engine={engine}. "
                 "This command only runs against the local SQLite DB."
             )
+
+    def _seed_crowd(self, count):
+        """Name-only people (no hours, emails, or matches). Same names and IDs every run"""
+        names = [(first, last) for last in CROWD_LAST for first in CROWD_FIRST]
+        names = random.Random(7).sample(names, min(count, len(names)))
+        for i, (first, last) in enumerate(names):
+            Volunteer.objects.update_or_create(
+                id=seed_id("crowd-volunteer", first, last),
+                defaults={
+                    "first_name": first,
+                    "last_name": last,
+                    "graduation_year": 2022 + i % 7,
+                    "active": i % 6 != 0,
+                    "description": "Seed data (crowd)",
+                },
+            )
+        friend_names = names[: count // 3]
+        for i, (first, last) in enumerate(friend_names):
+            MilalFriend.objects.update_or_create(
+                id=seed_id("crowd-friend", first, last),
+                defaults={
+                    "first_name": first,
+                    "last_name": last,
+                    "active": i % 6 != 0,
+                    "description": "Seed data (crowd)",
+                },
+            )
+        return len(names), len(friend_names)
 
     def _seed_volunteers(self):
         volunteers = []

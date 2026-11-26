@@ -195,7 +195,7 @@ class EmailAccountViewSet(viewsets.ModelViewSet):
     serializer_class = EmailAccountSerializer
     filterset_fields = {
         "user": ["exact", "isnull"],
-        "email": ["exact"],
+        "email": ["exact", "iexact"],
         "display_name": ["icontains"],
         "group_added_at": ["isnull"],
     }

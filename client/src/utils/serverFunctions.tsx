@@ -91,6 +91,15 @@ export const postUnmatchData = async (authToken: any, data: any) => {
   return callExternalApi(config, authToken);
 }
 
+// Friends present per day, names only: [{match_date, milal_friend: {id, first_name, last_name}, volunteer | null}]
+export const getAttendance = async (authToken: any, start: string, end: string) => {
+  const config: AxiosRequestConfig = {
+    url: `/api/records/attendance?start=${start}&end=${end}`,
+    method: "GET"
+  }
+  return callExternalApi(config, authToken);
+}
+
 export const getMatchData = async (authToken: any, queryString: any) => {
   let url = "/api/records";
   if (queryString) {
@@ -131,6 +140,24 @@ export const getVolunteerHours = async (authToken: any, volunteerId: any) => {
   const config: AxiosRequestConfig = {
     url: url,
     method: "GET"
+  }
+  return callExternalApi(config, authToken);
+}
+
+// Hours filtered by query string, e.g. "service_type__in=other,orientation&service_date__gte=2026-06-01T00:00:00" (dates need a time)
+export const getVolunteerHoursQuery = async (authToken: any, queryString: string) => {
+  const config: AxiosRequestConfig = {
+    url: `/api/volunteer_hours?${queryString}`,
+    method: "GET"
+  }
+  return callExternalApi(config, authToken);
+}
+
+export const deleteVolunteerHoursBulk = async (authToken: any, ids: string[]) => {
+  const config: AxiosRequestConfig = {
+    url: "/api/volunteer_hours/bulk_delete",
+    method: "POST",
+    data: { ids }
   }
   return callExternalApi(config, authToken);
 }

@@ -3,9 +3,8 @@ import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
-import UserCreate from '../components/UserCreate';
 import UserLink from '../components/UserLink';
-import UserUpdate from '../components/UserUpdate';
+import PeopleDirectory from '../components/PeopleDirectory';
 import { UserTypes } from '../utils/constants';
 
 interface TabPanelProps {
@@ -26,7 +25,7 @@ function CustomTabPanel(props: TabPanelProps) {
       {...other}
     >
       {value === index && (
-        <Box sx={{ p: 3 }}>
+        <Box sx={{ py: 3, px: { xs: 0, sm: 3 } }}>
           <Typography component="div">{children}</Typography>
         </Box>
       )}
@@ -52,18 +51,14 @@ export default function UserPage() {
     <Box sx={{ width: '100%' }}>
       <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
         <Tabs value={value} onChange={handleChange} aria-label="basic tabs example">
-          <Tab label="Create" {...a11yProps(0)} />
-          <Tab label="View/Update" {...a11yProps(1)} />
-          <Tab label="Emails" {...a11yProps(2)} />
+          <Tab label="Volunteers" {...a11yProps(0)} />
+          <Tab label="Emails" {...a11yProps(1)} />
         </Tabs>
       </Box>
       <CustomTabPanel value={value} index={0}>
-        <UserCreate userType={UserTypes.Volunteers}/>
+        <PeopleDirectory userType={UserTypes.Volunteers} />
       </CustomTabPanel>
       <CustomTabPanel value={value} index={1}>
-        <UserUpdate userType={UserTypes.Volunteers}/>
-      </CustomTabPanel>
-      <CustomTabPanel value={value} index={2}>
         <UserLink />
       </CustomTabPanel>
     </Box>

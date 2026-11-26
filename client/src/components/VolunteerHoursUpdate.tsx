@@ -143,7 +143,7 @@ export default function VolunteerHoursUpdate({ hoursData, open, onClose, onUpdat
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle>
-        Update Volunteer Hours
+        Edit hours
       </DialogTitle>
       <DialogContent>
         <form onSubmit={handleSubmit}>
@@ -161,7 +161,7 @@ export default function VolunteerHoursUpdate({ hoursData, open, onClose, onUpdat
                 disabled={!isFormValid}
                 sx={{ mr: 2 }}
               >
-                Update Hours
+                Save
               </Button>
               <Button
                 variant="outlined"
@@ -175,7 +175,7 @@ export default function VolunteerHoursUpdate({ hoursData, open, onClose, onUpdat
               color="error"
               onClick={handleDelete}
             >
-              Delete Record
+              Delete
             </Button>
           </Box>
         </form>
